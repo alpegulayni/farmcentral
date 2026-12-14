@@ -22,6 +22,8 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
         modelBuilder.Entity<LivestockEntity>(e =>
         {
             e.ToTable("Livestock"); e.HasKey(x => x.Id);
+            e.Property(x => x.DisplayNumber).UseIdentityColumn();
+            e.HasIndex(x => x.DisplayNumber).IsUnique();
             e.Property(x => x.TagNumber).HasMaxLength(50).IsRequired(); e.HasIndex(x => x.TagNumber).IsUnique();
             e.Property(x => x.Name).HasMaxLength(100).IsRequired(); e.Property(x => x.MicrochipNumber).HasMaxLength(100);
             e.Property(x => x.PhotoUrl).HasMaxLength(500); e.Property(x => x.Type).HasConversion<string>().HasMaxLength(50);
