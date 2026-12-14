@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: farmcentral-postgres
+    environment:
+      POSTGRES_DB: farmcentral
+      POSTGRES_USER: farmcentral
+      POSTGRES_PASSWORD: local_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - farmcentral-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U farmcentral -d farmcentral"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  farmcentral-postgres-data:
