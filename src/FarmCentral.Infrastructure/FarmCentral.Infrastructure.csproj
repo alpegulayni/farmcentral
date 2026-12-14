@@ -6,6 +6,8 @@
     <ProjectReference Include="../FarmCentral.Application/FarmCentral.Application.csproj" />
     <ProjectReference Include="../FarmCentral.Domain/FarmCentral.Domain.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.11" />
+    <PackageReference Include="AWSSDK.S3" Version="4.1.4.3" />
+    <PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="4.1.0.5" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

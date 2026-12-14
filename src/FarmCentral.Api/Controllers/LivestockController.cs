@@ -5,6 +5,8 @@ using FarmCentral.Application.Livestock.Commands.UpdateLivestock;
 using FarmCentral.Application.Livestock.Models;
 using FarmCentral.Application.Livestock.Queries.GetLivestock;
 using FarmCentral.Application.Livestock.Queries.GetLivestockById;
+using FarmCentral.Application.Abstractions;
+using Microsoft.EntityFrameworkCore;
 using FarmCentral.Domain.Entities;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -13,7 +15,7 @@ namespace FarmCentral.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/livestock")]
-public sealed class LivestockController(ISender sender) : ControllerBase
+public sealed class LivestockController(ISender sender, IFarmCentralDbContext db, ILivestockPhotoStorage photoStorage) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<LivestockDto>), StatusCodes.Status200OK)]
@@ -67,6 +69,70 @@ public sealed class LivestockController(ISender sender) : ControllerBase
             request.Breed, request.BirthDate, request.DateAcquired, request.AcquisitionCost,
             request.CurrentWeight, request.Notes), cancellationToken);
         return result is null ? NotFound() : Ok(result);
+    }
+
+
+    [HttpPost("{id:guid}/photo")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(5 * 1024 * 1024)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UploadPhoto(Guid id, IFormFile file, CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest("A photo file is required.");
+        if (file.Length > 5 * 1024 * 1024)
+            return BadRequest("Photo must be 5 MB or smaller.");
+
+        var (contentType, extension) = file.ContentType.ToLowerInvariant() switch
+        {
+            "image/jpeg" => ("image/jpeg", ".jpg"),
+            "image/png" => ("image/png", ".png"),
+            "image/webp" => ("image/webp", ".webp"),
+            _ => (null, null)
+        };
+        if (contentType is null || extension is null)
+            return BadRequest("Only JPEG, PNG, and WebP images are supported.");
+
+        var animal = await db.Livestock.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (animal is null)
+            return NotFound();
+
+        var previousKey = animal.PhotoUrl;
+        await using var stream = file.OpenReadStream();
+        var newKey = await photoStorage.UploadAsync(id, stream, contentType, extension, cancellationToken);
+        try
+        {
+            animal.SetPhotoUrl(newKey);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            await photoStorage.DeleteAsync(newKey, cancellationToken);
+            throw;
+        }
+
+        if (!string.IsNullOrWhiteSpace(previousKey))
+            await photoStorage.DeleteAsync(previousKey, cancellationToken);
+
+        return NoContent();
+    }
+
+    [HttpGet("{id:guid}/photo")]
+    [ProducesResponseType(StatusCodes.Status302Found)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPhoto(Guid id, CancellationToken cancellationToken)
+    {
+        var objectKey = await db.Livestock.AsNoTracking()
+            .Where(x => x.Id == id)
+            .Select(x => x.PhotoUrl)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(objectKey))
+            return NotFound();
+
+        var url = await photoStorage.GetReadUrlAsync(objectKey, cancellationToken);
+        return Redirect(url);
     }
 
     [HttpPatch("{id:guid}/status")]

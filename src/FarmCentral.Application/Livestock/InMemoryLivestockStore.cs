@@ -31,12 +31,12 @@ public sealed class InMemoryLivestockStore : ILivestockStore
     {
         var displayNumber = Interlocked.Increment(ref _nextDisplayNumber);
         var animal = new LivestockDto(Guid.NewGuid(), displayNumber, tagNumber, name, type, null, "Unknown",
-            birthDate, null, null, null, "Active", null);
+            birthDate, null, null, null, "Active", null, null);
         _livestock[animal.Id] = animal;
         return animal;
     }
 
     private void AddSeed(Guid id, int displayNumber, string tagNumber, string name, string type, DateOnly birthDate) =>
         _livestock[id] = new LivestockDto(id, displayNumber, tagNumber, name, type, null, "Unknown",
-            birthDate, null, null, null, "Active", null);
+            birthDate, null, null, null, "Active", null, null);
 }

@@ -94,6 +94,12 @@ public sealed class Livestock : Entity
     public DateOnly? DateDeceased { get; private set; }
     public string? Notes { get; private set; }
 
+    public void SetPhotoUrl(string? photoUrl)
+    {
+        PhotoUrl = string.IsNullOrWhiteSpace(photoUrl) ? null : photoUrl.Trim();
+        MarkUpdated();
+    }
+
     public void UpdateRegistrationDetails(
         string name,
         LivestockType type,

@@ -1,4 +1,5 @@
 using FarmCentral.Infrastructure.Persistence;
+using FarmCentral.Infrastructure.Storage;
 using FarmCentral.Application.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -24,6 +25,8 @@ public static class DependencyInjection
             options.UseSqlServer(connectionString));
         services.AddScoped<IFarmCentralDbContext>(provider =>
             provider.GetRequiredService<FarmCentralDbContext>());
+
+        services.AddLivestockPhotoStorage(configuration);
 
         return services;
     }
