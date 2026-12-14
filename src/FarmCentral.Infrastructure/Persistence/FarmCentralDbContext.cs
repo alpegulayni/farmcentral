@@ -15,6 +15,7 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
     public DbSet<LivestockTransaction> LivestockTransactions => Set<LivestockTransaction>();
     public DbSet<LivestockHeatRecord> LivestockHeatRecords => Set<LivestockHeatRecord>();
     public DbSet<LivestockStudRecord> LivestockStudRecords => Set<LivestockStudRecord>();
+    public DbSet<LivestockFeedingRecord> LivestockFeedingRecords => Set<LivestockFeedingRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -44,6 +45,16 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
         ConfigureAnimalRecord<LivestockExpense>(modelBuilder, "LivestockExpenses");
         ConfigureAnimalRecord<LivestockTransaction>(modelBuilder, "LivestockTransactions");
         ConfigureAnimalRecord<LivestockHeatRecord>(modelBuilder, "LivestockHeatRecords");
+        ConfigureAnimalRecord<LivestockFeedingRecord>(modelBuilder, "LivestockFeedingRecords");
+        modelBuilder.Entity<LivestockFeedingRecord>(e =>
+        {
+            e.Property(x => x.RecordType).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.FeedName).HasMaxLength(150).IsRequired();
+            e.Property(x => x.Quantity).HasPrecision(10, 2);
+            e.Property(x => x.Unit).HasMaxLength(30).IsRequired();
+            e.Property(x => x.Caretaker).HasMaxLength(150);
+            e.HasIndex(x => new { x.LivestockId, x.FeedingDate });
+        });
         modelBuilder.Entity<LivestockBreedingRecord>(e =>
         {
             e.ToTable("LivestockBreedingRecords"); e.HasKey(x => x.Id);
