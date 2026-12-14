@@ -1,4 +1,5 @@
 using FarmCentral.Infrastructure.Persistence;
+using FarmCentral.Application.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
