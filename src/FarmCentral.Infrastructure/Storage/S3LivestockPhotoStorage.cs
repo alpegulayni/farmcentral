@@ -10,6 +10,8 @@ public sealed class S3LivestockPhotoStorage : ILivestockPhotoStorage
     private readonly IAmazonS3 _s3;
     private readonly string _bucketName;
 
+    public bool IsEnabled => true;
+
     public S3LivestockPhotoStorage(IAmazonS3 s3, IConfiguration configuration)
     {
         _s3 = s3;
