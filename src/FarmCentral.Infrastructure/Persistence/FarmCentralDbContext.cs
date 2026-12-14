@@ -1,19 +1,20 @@
 using FarmCentral.Application.Abstractions;
 using FarmCentral.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using LivestockEntity = FarmCentral.Domain.Entities.Livestock;
 
 namespace FarmCentral.Infrastructure.Persistence;
 
 public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> options)
     : DbContext(options), IFarmCentralDbContext
 {
-    public DbSet<Livestock> Livestock => Set<Livestock>();
+    public DbSet<LivestockEntity> Livestock => Set<LivestockEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.Entity<Livestock>(entity =>
+        modelBuilder.Entity<LivestockEntity>(entity =>
         {
             entity.ToTable("livestock");
             entity.HasKey(x => x.Id);
