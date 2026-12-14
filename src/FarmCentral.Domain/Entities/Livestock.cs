@@ -102,7 +102,6 @@ public sealed class Livestock : Entity
 
     public void UpdateRegistrationDetails(
         string name,
-        LivestockType type,
         LivestockGender gender,
         string? breed,
         DateOnly? birthDate,
@@ -113,8 +112,6 @@ public sealed class Livestock : Entity
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("A name is required.", nameof(name));
-        if (!Enum.IsDefined(type))
-            throw new ArgumentOutOfRangeException(nameof(type));
         if (!Enum.IsDefined(gender))
             throw new ArgumentOutOfRangeException(nameof(gender));
         if (acquisitionCost < 0)
@@ -123,7 +120,6 @@ public sealed class Livestock : Entity
             throw new ArgumentOutOfRangeException(nameof(currentWeight), "Current weight must be greater than zero.");
 
         Name = name.Trim();
-        Type = type;
         Gender = gender;
         Breed = NormalizeOptional(breed);
         BirthDate = birthDate;
