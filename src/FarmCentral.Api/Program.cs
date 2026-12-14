@@ -1,7 +1,4 @@
 using FarmCentral.Application;
-using FarmCentral.Application.Abstractions;
-using FarmCentral.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,15 +16,6 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 builder.Services.AddProblemDetails();
-
-var connectionString = builder.Configuration.GetConnectionString("FarmCentral");
-if (!string.IsNullOrWhiteSpace(connectionString))
-{
-    builder.Services.AddDbContext<FarmCentralDbContext>(options =>
-        options.UseNpgsql(connectionString));
-    builder.Services.AddScoped<IFarmCentralDbContext>(sp =>
-        sp.GetRequiredService<FarmCentralDbContext>());
-}
 
 var app = builder.Build();
 
