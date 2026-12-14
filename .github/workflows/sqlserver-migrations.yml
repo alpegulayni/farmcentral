@@ -1,0 +1,54 @@
+name: SQL Server EF Core migration and validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write
+
+jobs:
+  migration-and-validation:
+    name: Generate SQL Server migration and validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pull request branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Install EF Core CLI
+        run: dotnet tool install --global dotnet-ef --version 8.0.11
+
+      - name: Restore
+        run: dotnet restore FarmCentral.sln
+
+      - name: Generate initial migration when missing
+        env:
+          ConnectionStrings__FarmCentral: "Server=localhost;Database=FarmCentral;User Id=sa;Password=LocalOnly_Placeholder123!;TrustServerCertificate=True"
+        run: |
+          if ! find src/FarmCentral.Infrastructure/Persistence/Migrations -maxdepth 1 -name '*.cs' -print -quit 2>/dev/null | grep -q .; then
+            dotnet ef migrations add InitialLivestock --project src/FarmCentral.Infrastructure/FarmCentral.Infrastructure.csproj --startup-project src/FarmCentral.Api/FarmCentral.Api.csproj --output-dir Persistence/Migrations
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add src/FarmCentral.Infrastructure/Persistence/Migrations
+            git commit -m "chore: generate initial SQL Server livestock migration [migration-generated]"
+            git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
+          else
+            echo "Migration files already exist; skipping generation."
+          fi
+
+      - name: Build solution
+        run: dotnet build FarmCentral.sln --configuration Release --no-restore
+
+      - name: Run tests
+        run: dotnet test FarmCentral.sln --configuration Release --no-build --verbosity normal
