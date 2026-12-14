@@ -1,4 +1,5 @@
 using Amazon.S3;
+using Amazon.Extensions.NETCore.Setup;
 using FarmCentral.Application.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
