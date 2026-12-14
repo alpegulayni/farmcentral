@@ -1,7 +1,4 @@
 using FarmCentral.Application;
-using FarmCentral.Application.Abstractions;
-using FarmCentral.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,20 +16,6 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 builder.Services.AddProblemDetails();
-
-// Always register the DbContext so MediatR handlers can be constructed.
-// The fallback matches the credentials in docker-compose.yml for local development.
-// Production environments should provide ConnectionStrings__FarmCentral.
-var connectionString = builder.Configuration.GetConnectionString("FarmCentral");
-if (string.IsNullOrWhiteSpace(connectionString))
-{
-    connectionString = "Host=localhost;Port=5432;Database=farmcentral;Username=farmcentral;Password=local_dev_password";
-}
-
-builder.Services.AddDbContext<FarmCentralDbContext>(options =>
-    options.UseNpgsql(connectionString));
-builder.Services.AddScoped<IFarmCentralDbContext>(sp =>
-    sp.GetRequiredService<FarmCentralDbContext>());
 
 var app = builder.Build();
 
