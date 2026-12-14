@@ -61,6 +61,7 @@ public sealed class Livestock : Entity
         HealthStatus = HealthStatus.Healthy;
     }
 
+    public int DisplayNumber { get; private set; }
     public string TagNumber { get; private set; } = string.Empty;
     public string Name { get; private set; } = string.Empty;
     public string? MicrochipNumber { get; private set; }
