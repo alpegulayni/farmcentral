@@ -28,6 +28,11 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("DisplayNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .UseIdentityColumn();
+
                     b.Property<string>("AcquisitionType")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -154,6 +159,9 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DisplayNumber")
+                        .IsUnique();
 
                     b.HasIndex("FatherId");
 
