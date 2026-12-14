@@ -108,11 +108,9 @@ public sealed class LivestockController(ISender sender, IFarmCentralDbContext db
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<LivestockDto>> Update(Guid id, UpdateLivestockRequest request, CancellationToken cancellationToken)
     {
-        if (!Enum.TryParse<LivestockType>(request.Type, true, out var type) || !Enum.IsDefined(type))
-            return BadRequest("Invalid livestock type.");
         if (!Enum.TryParse<LivestockGender>(request.Gender, true, out var gender) || !Enum.IsDefined(gender))
             return BadRequest("Invalid livestock gender.");
-        var result = await sender.Send(new UpdateLivestockCommand(id, request.Name, type, gender,
+        var result = await sender.Send(new UpdateLivestockCommand(id, request.Name, gender,
             request.Breed, request.BirthDate, request.DateAcquired, request.AcquisitionCost,
             request.CurrentWeight, request.Notes), cancellationToken);
         return result is null ? NotFound() : Ok(result);
@@ -219,7 +217,7 @@ public sealed class CreateLivestockFormRequest
     public string? Notes { get; set; }
     public IFormFile? Photo { get; set; }
 }
-public sealed record UpdateLivestockRequest(string Name, string Type, string Gender,
+public sealed record UpdateLivestockRequest(string Name, string Gender,
     string? Breed, DateOnly? BirthDate, DateOnly? DateAcquired, decimal? AcquisitionCost,
     decimal? CurrentWeight, string? Notes);
 public sealed record ChangeLivestockStatusRequest(string Status);
