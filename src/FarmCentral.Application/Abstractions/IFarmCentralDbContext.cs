@@ -13,5 +13,6 @@ public interface IFarmCentralDbContext
     DbSet<FarmCentral.Domain.Entities.LivestockTransaction> LivestockTransactions { get; }
     DbSet<FarmCentral.Domain.Entities.LivestockHeatRecord> LivestockHeatRecords { get; }
     DbSet<FarmCentral.Domain.Entities.LivestockStudRecord> LivestockStudRecords { get; }
+    DbSet<FarmCentral.Domain.Entities.LivestockFeedingRecord> LivestockFeedingRecords { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
