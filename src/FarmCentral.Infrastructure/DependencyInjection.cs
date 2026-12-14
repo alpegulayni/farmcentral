@@ -1,4 +1,5 @@
 using FarmCentral.Infrastructure.Persistence;
+using FarmCentral.Application.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +22,8 @@ public static class DependencyInjection
 
         services.AddDbContext<FarmCentralDbContext>(options =>
             options.UseSqlServer(connectionString));
+        services.AddScoped<IFarmCentralDbContext>(provider =>
+            provider.GetRequiredService<FarmCentralDbContext>());
 
         return services;
     }
