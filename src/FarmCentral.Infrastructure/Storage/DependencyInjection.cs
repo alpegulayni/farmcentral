@@ -10,9 +10,29 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddLivestockPhotoStorage(this IServiceCollection services, IConfiguration configuration)
     {
+        if (!configuration.GetValue<bool>("Storage:UseS3", true))
+        {
+            services.AddScoped<ILivestockPhotoStorage, DisabledLivestockPhotoStorage>();
+            return services;
+        }
+
         services.AddDefaultAWSOptions(configuration.GetAWSOptions());
         services.AddAWSService<IAmazonS3>();
         services.AddScoped<ILivestockPhotoStorage, S3LivestockPhotoStorage>();
         return services;
     }
+}
+
+internal sealed class DisabledLivestockPhotoStorage : ILivestockPhotoStorage
+{
+    public bool IsEnabled => false;
+
+    public Task<string> UploadAsync(Guid livestockId, Stream content, string contentType, string fileExtension, CancellationToken cancellationToken) =>
+        throw new InvalidOperationException("Livestock photo storage is disabled in this environment.");
+
+    public Task<string> GetReadUrlAsync(string objectKey, CancellationToken cancellationToken) =>
+        throw new InvalidOperationException("Livestock photo storage is disabled in this environment.");
+
+    public Task DeleteAsync(string objectKey, CancellationToken cancellationToken) =>
+        throw new InvalidOperationException("Livestock photo storage is disabled in this environment.");
 }
