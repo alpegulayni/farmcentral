@@ -1,0 +1,1 @@
+using MediatR;namespace FarmCentral.Application.Livestock.Commands.DeleteLivestock;public sealed record DeleteLivestockCommand(Guid Id):IRequest<bool>;
