@@ -21,6 +21,8 @@ public static class DependencyInjection
 
         services.AddDbContext<FarmCentralDbContext>(options =>
             options.UseSqlServer(connectionString));
+        services.AddScoped<IFarmCentralDbContext>(provider =>
+            provider.GetRequiredService<FarmCentralDbContext>());
 
         return services;
     }
