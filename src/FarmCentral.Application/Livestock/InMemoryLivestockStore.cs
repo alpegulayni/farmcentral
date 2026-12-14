@@ -3,6 +3,7 @@ using FarmCentral.Application.Livestock.Models;
 
 namespace FarmCentral.Application.Livestock;
 
+// Legacy implementation retained for compatibility; production handlers use IFarmCentralDbContext.
 public interface ILivestockStore
 {
     IReadOnlyList<LivestockDto> GetAll();
@@ -21,19 +22,18 @@ public sealed class InMemoryLivestockStore : ILivestockStore
         AddSeed(Guid.Parse("33333333-3333-3333-3333-333333333333"), "PIG-001", "Porky", "Pig", new DateOnly(2024, 6, 20));
     }
 
-    public IReadOnlyList<LivestockDto> GetAll() =>
-        _livestock.Values.OrderBy(animal => animal.TagNumber).ToArray();
-
-    public LivestockDto? GetById(Guid id) =>
-        _livestock.TryGetValue(id, out var animal) ? animal : null;
+    public IReadOnlyList<LivestockDto> GetAll() => _livestock.Values.OrderBy(x => x.TagNumber).ToArray();
+    public LivestockDto? GetById(Guid id) => _livestock.TryGetValue(id, out var animal) ? animal : null;
 
     public LivestockDto Add(string tagNumber, string name, string type, DateOnly? birthDate)
     {
-        var animal = new LivestockDto(Guid.NewGuid(), tagNumber, name, type, birthDate, "Active");
+        var animal = new LivestockDto(Guid.NewGuid(), tagNumber, name, type, null, "Unknown",
+            birthDate, null, null, null, "Active", null);
         _livestock[animal.Id] = animal;
         return animal;
     }
 
     private void AddSeed(Guid id, string tagNumber, string name, string type, DateOnly birthDate) =>
-        _livestock[id] = new LivestockDto(id, tagNumber, name, type, birthDate, "Active");
+        _livestock[id] = new LivestockDto(id, tagNumber, name, type, null, "Unknown",
+            birthDate, null, null, null, "Active", null);
 }
