@@ -38,5 +38,5 @@ public sealed class InMemoryLivestockStore : ILivestockStore
 
     private void AddSeed(Guid id, int displayNumber, string tagNumber, string name, string type, DateOnly birthDate) =>
         _livestock[id] = new LivestockDto(id, displayNumber, tagNumber, name, type, null, "Unknown",
-            birthDate, null, null, null, "Active", null);
+            birthDate, null, null, null, "Active", null, null);
 }
