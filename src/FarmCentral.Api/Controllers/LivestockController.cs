@@ -38,6 +38,8 @@ public sealed class LivestockController(ISender sender, IFarmCentralDbContext db
     }
 
     [HttpPost]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(6 * 1024 * 1024)]
     [ProducesResponseType(typeof(LivestockDto), StatusCodes.Status201Created)]
     public async Task<ActionResult<LivestockDto>> Create([FromForm] CreateLivestockFormRequest request, CancellationToken cancellationToken)
     {
@@ -74,7 +76,7 @@ public sealed class LivestockController(ISender sender, IFarmCentralDbContext db
             };
 
             await using var stream = uploadedPhoto.OpenReadStream();
-            string objectKey;
+            string? objectKey = null;
             try
             {
                 objectKey = await photoStorage.UploadAsync(result.Id, stream, uploadedPhoto.ContentType, extension, cancellationToken);
@@ -84,7 +86,9 @@ public sealed class LivestockController(ISender sender, IFarmCentralDbContext db
             }
             catch
             {
-                // Avoid leaving a livestock record behind when its requested photo cannot be saved.
+                // Clean up any uploaded S3 object and avoid leaving a record without its requested photo.
+                if (!string.IsNullOrWhiteSpace(objectKey))
+                    await photoStorage.DeleteAsync(objectKey, CancellationToken.None);
                 var createdAnimal = await db.Livestock.FirstOrDefaultAsync(x => x.Id == result.Id, cancellationToken);
                 if (createdAnimal is not null)
                 {
