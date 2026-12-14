@@ -1,9 +1,11 @@
+using FarmCentral.Application;
 using FarmCentral.Application.Abstractions;
 using FarmCentral.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddApplication();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
