@@ -6,6 +6,7 @@ public static class LivestockMapping
 {
     public static LivestockDto ToDto(LivestockEntity animal) => new(
         animal.Id,
+        animal.DisplayNumber,
         animal.TagNumber,
         animal.Name,
         animal.Type.ToString(),
