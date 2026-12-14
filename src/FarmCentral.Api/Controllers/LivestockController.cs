@@ -39,7 +39,7 @@ public sealed class LivestockController(ISender sender, IFarmCentralDbContext db
 
     [HttpPost]
     [ProducesResponseType(typeof(LivestockDto), StatusCodes.Status201Created)]
-    public async Task<ActionResult<LivestockDto>> Create(CreateLivestockRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<LivestockDto>> Create([FromForm] CreateLivestockFormRequest request, CancellationToken cancellationToken)
     {
         if (!Enum.TryParse<LivestockType>(request.Type, true, out var type) || !Enum.IsDefined(type))
             return BadRequest("Invalid livestock type.");
@@ -50,9 +50,52 @@ public sealed class LivestockController(ISender sender, IFarmCentralDbContext db
             (!Enum.TryParse(request.Status, true, out status) || !Enum.IsDefined(status)))
             return BadRequest("Invalid livestock status.");
 
+        if (request.Photo is { Length: > 0 } photo)
+        {
+            if (photo.Length > 5 * 1024 * 1024)
+                return BadRequest("Photo must be 5 MB or smaller.");
+            var supportedPhoto = photo.ContentType.ToLowerInvariant() is "image/jpeg" or "image/png" or "image/webp";
+            if (!supportedPhoto)
+                return BadRequest("Only JPEG, PNG, and WebP images are supported.");
+        }
+
         var result = await sender.Send(new CreateLivestockCommand(
             request.TagNumber, request.Name, type, gender, request.Breed, request.BirthDate,
             request.DateAcquired, request.AcquisitionCost, request.CurrentWeight, status, request.Notes), cancellationToken);
+
+        if (request.Photo is { Length: > 0 } uploadedPhoto)
+        {
+            var extension = uploadedPhoto.ContentType.ToLowerInvariant() switch
+            {
+                "image/jpeg" => ".jpg",
+                "image/png" => ".png",
+                "image/webp" => ".webp",
+                _ => throw new InvalidOperationException("Unsupported photo content type.")
+            };
+
+            await using var stream = uploadedPhoto.OpenReadStream();
+            string objectKey;
+            try
+            {
+                objectKey = await photoStorage.UploadAsync(result.Id, stream, uploadedPhoto.ContentType, extension, cancellationToken);
+                var animal = await db.Livestock.FirstAsync(x => x.Id == result.Id, cancellationToken);
+                animal.SetPhotoUrl(objectKey);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch
+            {
+                // Avoid leaving a livestock record behind when its requested photo cannot be saved.
+                var createdAnimal = await db.Livestock.FirstOrDefaultAsync(x => x.Id == result.Id, cancellationToken);
+                if (createdAnimal is not null)
+                {
+                    db.Livestock.Remove(createdAnimal);
+                    await db.SaveChangesAsync(CancellationToken.None);
+                }
+                throw;
+            }
+            result = result with { PhotoUrl = $"/api/v1/livestock/{result.Id}/photo" };
+        }
+
         return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
     }
 
@@ -152,9 +195,21 @@ public sealed class LivestockController(ISender sender, IFarmCentralDbContext db
     }
 }
 
-public sealed record CreateLivestockRequest(string TagNumber, string Name, string Type, string Gender,
-    string? Breed, DateOnly? BirthDate, DateOnly? DateAcquired, decimal? AcquisitionCost,
-    decimal? CurrentWeight, string? Status, string? Notes);
+public sealed class CreateLivestockFormRequest
+{
+    public string TagNumber { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Type { get; set; } = string.Empty;
+    public string Gender { get; set; } = string.Empty;
+    public string? Breed { get; set; }
+    public DateOnly? BirthDate { get; set; }
+    public DateOnly? DateAcquired { get; set; }
+    public decimal? AcquisitionCost { get; set; }
+    public decimal? CurrentWeight { get; set; }
+    public string? Status { get; set; }
+    public string? Notes { get; set; }
+    public IFormFile? Photo { get; set; }
+}
 public sealed record UpdateLivestockRequest(string Name, string Type, string Gender,
     string? Breed, DateOnly? BirthDate, DateOnly? DateAcquired, decimal? AcquisitionCost,
     decimal? CurrentWeight, string? Notes);
