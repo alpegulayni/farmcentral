@@ -20,7 +20,6 @@ public sealed class Livestock : Entity
     public Livestock(
         string tagNumber,
         string name,
-        LivestockType type,
         LivestockGender gender,
         string? breed,
         DateOnly? birthDate,
@@ -34,8 +33,6 @@ public sealed class Livestock : Entity
             throw new ArgumentException("A tag number is required.", nameof(tagNumber));
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("A name is required.", nameof(name));
-        if (!Enum.IsDefined(type))
-            throw new ArgumentOutOfRangeException(nameof(type));
         if (!Enum.IsDefined(gender))
             throw new ArgumentOutOfRangeException(nameof(gender));
         if (!Enum.IsDefined(status))
@@ -47,7 +44,6 @@ public sealed class Livestock : Entity
 
         TagNumber = tagNumber.Trim();
         Name = name.Trim();
-        Type = type;
         Gender = gender;
         Breed = NormalizeOptional(breed);
         BirthDate = birthDate;
