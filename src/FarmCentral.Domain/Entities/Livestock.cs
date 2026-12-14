@@ -13,7 +13,7 @@ public sealed class Livestock : Entity
 
     // Kept for existing callers. New registrations should use the full constructor.
     public Livestock(string tagNumber, string name, LivestockType type, DateOnly? birthDate = null)
-        : this(tagNumber, name, type, LivestockGender.Unknown, null, birthDate, null, null, null, null, null)
+        : this(tagNumber, name, type, LivestockGender.Unknown, null, birthDate, null, null, null, LivestockStatus.Active, null)
     {
     }
 
