@@ -65,7 +65,7 @@ public sealed class LivestockController(ISender sender, IFarmCentralDbContext db
             request.TagNumber, request.Name, type, gender, request.Breed, request.BirthDate,
             request.DateAcquired, request.AcquisitionCost, request.CurrentWeight, status, request.Notes), cancellationToken);
 
-        if (request.Photo is { Length: > 0 } uploadedPhoto)
+        if (photoStorage.IsEnabled && request.Photo is { Length: > 0 } uploadedPhoto)
         {
             var extension = uploadedPhoto.ContentType.ToLowerInvariant() switch
             {
@@ -127,6 +127,8 @@ public sealed class LivestockController(ISender sender, IFarmCentralDbContext db
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UploadPhoto(Guid id, IFormFile file, CancellationToken cancellationToken)
     {
+        if (!photoStorage.IsEnabled)
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, "Livestock photo storage is disabled in this environment.");
         if (file is null || file.Length == 0)
             return BadRequest("A photo file is required.");
         if (file.Length > 5 * 1024 * 1024)
@@ -171,6 +173,9 @@ public sealed class LivestockController(ISender sender, IFarmCentralDbContext db
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetPhoto(Guid id, CancellationToken cancellationToken)
     {
+        if (!photoStorage.IsEnabled)
+            return NotFound();
+
         var objectKey = await db.Livestock.AsNoTracking()
             .Where(x => x.Id == id)
             .Select(x => x.PhotoUrl)
