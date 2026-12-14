@@ -3,6 +3,7 @@ using FarmCentral.Application.Abstractions;
 using FarmCentral.Application.Livestock.Models;
 using FarmCentral.Domain.Entities;
 using MediatR;
+using LivestockEntity = FarmCentral.Domain.Entities.Livestock;
 
 namespace FarmCentral.Application.Livestock.Commands.CreateLivestock;
 
@@ -20,7 +21,7 @@ public sealed class CreateLivestockCommandHandler(IFarmCentralDbContext dbContex
                 "Type must be Cattle, Goat, Pig, Poultry, Fish, or Other.");
         }
 
-        var animal = new Livestock(
+        var animal = new LivestockEntity(
             request.TagNumber,
             request.Name,
             type,
