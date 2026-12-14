@@ -1,6 +1,9 @@
 name: SQL Server EF Core migration and validation
 
 on:
+  push:
+    branches:
+      - feat/sqlserver-livestock-migration
   pull_request:
     branches:
       - main
