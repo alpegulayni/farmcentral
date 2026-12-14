@@ -17,5 +17,6 @@ public static class LivestockMapping
         animal.PurchaseAmount,
         animal.CurrentWeight,
         animal.Status.ToString(),
-        animal.Notes);
+        animal.Notes,
+        string.IsNullOrWhiteSpace(animal.PhotoUrl) ? null : $"/api/v1/livestock/{animal.Id}/photo");
 }
