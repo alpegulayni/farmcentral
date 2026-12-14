@@ -59,3 +59,27 @@ Example request:
   "birthDate": "2024-01-15"
 }
 ```
+
+## Livestock photos (Amazon S3)
+
+Livestock photos are uploaded through the API and stored in a private S3 bucket. The API stores the S3 object key in the existing `Livestock.PhotoUrl` column; responses expose a same-origin `/api/v1/livestock/{id}/photo` URL. That endpoint redirects to a short-lived (15-minute) pre-signed S3 URL, so the bucket does not need public read access.
+
+Configure the bucket and AWS region:
+
+```bash
+# PowerShell (local development)
+$env:AWS__Region="ap-southeast-2"
+$env:AWS__S3__LivestockPhotosBucket="your-private-bucket-name"
+
+# Provide AWS credentials through the standard AWS SDK credential chain,
+# preferably an AWS profile locally and an EC2 instance role in AWS.
+```
+
+The EC2 instance role needs `s3:PutObject`, `s3:GetObject`, and `s3:DeleteObject` for the bucket's `livestock/*` prefix. Keep S3 Block Public Access enabled. Do not commit access keys or secrets.
+
+### Endpoints
+
+- `POST /api/v1/livestock/{id}/photo` — multipart form upload using field name `file`; accepts JPEG, PNG, or WebP up to 5 MB.
+- `GET /api/v1/livestock/{id}/photo` — redirects to a time-limited pre-signed S3 read URL.
+
+Uploading a replacement photo deletes the previous S3 object after the database update succeeds. No database migration is needed because the existing nullable `PhotoUrl` column is reused to store the S3 object key.
