@@ -1,64 +1,54 @@
-using FarmCentral.Application.Abstractions;
-using FarmCentral.Domain.Entities;
+using FarmCentral.Application.Livestock.Commands.CreateLivestock;
+using FarmCentral.Application.Livestock.Models;
+using FarmCentral.Application.Livestock.Queries.GetLivestock;
+using FarmCentral.Application.Livestock.Queries.GetLivestockById;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace FarmCentral.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/livestock")]
-public sealed class LivestockController(IFarmCentralDbContext dbContext) : ControllerBase
+public sealed class LivestockController(ISender sender) : ControllerBase
 {
     [HttpGet]
-    [ProducesResponseType(typeof(IReadOnlyList<LivestockResponse>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<LivestockResponse>>> GetAll(
+    [ProducesResponseType(typeof(IReadOnlyList<LivestockDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<LivestockDto>>> GetAll(
         CancellationToken cancellationToken)
     {
-        var animals = await dbContext.Livestock.AsNoTracking()
-            .OrderBy(x => x.TagNumber)
-            .Select(x => new LivestockResponse(
-                x.Id, x.TagNumber, x.Name, x.Type.ToString(),
-                x.BirthDate, x.Status.ToString()))
-            .ToListAsync(cancellationToken);
-
-        return Ok(animals);
+        var result = await sender.Send(new GetLivestockQuery(), cancellationToken);
+        return Ok(result);
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<LivestockResponse>> GetById(
-        Guid id, CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(LivestockDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<LivestockDto>> GetById(
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        var animal = await dbContext.Livestock.AsNoTracking()
-            .Where(x => x.Id == id)
-            .Select(x => new LivestockResponse(
-                x.Id, x.TagNumber, x.Name, x.Type.ToString(),
-                x.BirthDate, x.Status.ToString()))
-            .SingleOrDefaultAsync(cancellationToken);
-
-        return animal is null ? NotFound() : Ok(animal);
+        var result = await sender.Send(new GetLivestockByIdQuery(id), cancellationToken);
+        return result is null ? NotFound() : Ok(result);
     }
 
     [HttpPost]
-    [ProducesResponseType(typeof(LivestockResponse), StatusCodes.Status201Created)]
-    public async Task<ActionResult<LivestockResponse>> Create(
-        CreateLivestockRequest request, CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(LivestockDto), StatusCodes.Status201Created)]
+    public async Task<ActionResult<LivestockDto>> Create(
+        CreateLivestockRequest request,
+        CancellationToken cancellationToken)
     {
-        if (!Enum.TryParse<LivestockType>(request.Type, true, out var type))
-            return BadRequest(new ProblemDetails
-            {
-                Title = "Invalid livestock type",
-                Detail = "Type must be Cattle, Goat, Pig, Poultry, Fish, or Other."
-            });
+        var command = new CreateLivestockCommand(
+            request.TagNumber,
+            request.Name,
+            request.Type,
+            request.BirthDate);
 
-        var animal = new Livestock(request.TagNumber, request.Name, type, request.BirthDate);
-        dbContext.Livestock.Add(animal);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        var result = await sender.Send(command, cancellationToken);
 
-        var response = new LivestockResponse(
-            animal.Id, animal.TagNumber, animal.Name, animal.Type.ToString(),
-            animal.BirthDate, animal.Status.ToString());
-
-        return CreatedAtAction(nameof(GetById), new { id = animal.Id }, response);
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = result.Id },
+            result);
     }
 }
 
@@ -67,11 +57,3 @@ public sealed record CreateLivestockRequest(
     string Name,
     string Type,
     DateOnly? BirthDate);
-
-public sealed record LivestockResponse(
-    Guid Id,
-    string TagNumber,
-    string Name,
-    string Type,
-    DateOnly? BirthDate,
-    string Status);
