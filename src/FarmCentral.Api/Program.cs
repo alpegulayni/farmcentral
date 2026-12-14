@@ -1,10 +1,12 @@
 using FarmCentral.Api.Users;
 using FarmCentral.Application;
+using FarmCentral.Infrastructure;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
+builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddSingleton<InMemoryUserStore>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
