@@ -10,7 +10,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddLivestockPhotoStorage(this IServiceCollection services, IConfiguration configuration)
     {
-        if (!configuration.GetValue<bool>("Storage:UseS3", true))
+        // Read the setting directly to avoid requiring the Configuration.Binder package.
+        var useS3 = !bool.TryParse(configuration["Storage:UseS3"], out var configuredValue) || configuredValue;
+        if (!useS3)
         {
             services.AddScoped<ILivestockPhotoStorage, DisabledLivestockPhotoStorage>();
             return services;
