@@ -1,27 +1,14 @@
-using FarmCentral.Application.Abstractions;
+using FarmCentral.Application.Livestock;
 using FarmCentral.Application.Livestock.Models;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace FarmCentral.Application.Livestock.Queries.GetLivestock;
 
-public sealed class GetLivestockQueryHandler(IFarmCentralDbContext dbContext)
+public sealed class GetLivestockQueryHandler(ILivestockStore store)
     : IRequestHandler<GetLivestockQuery, IReadOnlyList<LivestockDto>>
 {
-    public async Task<IReadOnlyList<LivestockDto>> Handle(
+    public Task<IReadOnlyList<LivestockDto>> Handle(
         GetLivestockQuery request,
-        CancellationToken cancellationToken)
-    {
-        return await dbContext.Livestock
-            .AsNoTracking()
-            .OrderBy(animal => animal.TagNumber)
-            .Select(animal => new LivestockDto(
-                animal.Id,
-                animal.TagNumber,
-                animal.Name,
-                animal.Type.ToString(),
-                animal.BirthDate,
-                animal.Status.ToString()))
-            .ToListAsync(cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        Task.FromResult(store.GetAll());
 }
