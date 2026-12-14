@@ -22,6 +22,25 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("FarmCentral.Domain.Entities.LivestockFeedingRecord", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                    b.Property<string>("Caretaker").HasMaxLength(150).HasColumnType("nvarchar(150)");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                    b.Property<DateOnly>("FeedingDate").HasColumnType("date");
+                    b.Property<TimeOnly>("FeedingTime").HasColumnType("time");
+                    b.Property<string>("FeedName").IsRequired().HasMaxLength(150).HasColumnType("nvarchar(150)");
+                    b.Property<Guid>("LivestockId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("Notes").HasColumnType("nvarchar(max)");
+                    b.Property<decimal>("Quantity").HasPrecision(10, 2).HasColumnType("decimal(10,2)");
+                    b.Property<string>("RecordType").IsRequired().HasMaxLength(30).HasColumnType("nvarchar(30)");
+                    b.Property<string>("Unit").IsRequired().HasMaxLength(30).HasColumnType("nvarchar(30)");
+                    b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                    b.HasKey("Id");
+                    b.HasIndex("LivestockId", "FeedingDate");
+                    b.ToTable("LivestockFeedingRecords", (string)null);
+                });
+
             modelBuilder.Entity("FarmCentral.Domain.Entities.Livestock", b =>
                 {
                     b.Property<Guid>("Id")
@@ -317,6 +336,15 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
                     b.HasIndex("LivestockId");
 
                     b.ToTable("LivestockExpenses", (string)null);
+                });
+
+            modelBuilder.Entity("FarmCentral.Domain.Entities.LivestockFeedingRecord", b =>
+                {
+                    b.HasOne("FarmCentral.Domain.Entities.Livestock", null)
+                        .WithMany()
+                        .HasForeignKey("LivestockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("FarmCentral.Domain.Entities.LivestockHealthRecord", b =>
