@@ -70,6 +70,16 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
         modelBuilder.Entity<LivestockHealthRecord>().Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
         modelBuilder.Entity<LivestockExpense>().Property(x => x.ExpenseCategory).HasConversion<string>().HasMaxLength(50);
         modelBuilder.Entity<LivestockTransaction>().Property(x => x.TransactionType).HasConversion<string>().HasMaxLength(30);
+
+        modelBuilder.Entity<LivestockExpense>()
+            .Property(x => x.Amount)
+            .HasPrecision(18, 2);
+        modelBuilder.Entity<LivestockTransaction>()
+            .Property(x => x.Amount)
+            .HasPrecision(18, 2);
+        modelBuilder.Entity<LivestockWeightHistory>()
+            .Property(x => x.Weight)
+            .HasPrecision(10, 2);
         modelBuilder.Entity<LivestockHeatRecord>().HasIndex(x => new { x.LivestockId, x.HeatStartAt });
     }
     private static void ConfigureAnimalRecord<TEntity>(ModelBuilder modelBuilder, string tableName) where TEntity : Entity
