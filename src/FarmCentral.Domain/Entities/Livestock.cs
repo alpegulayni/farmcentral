@@ -3,7 +3,7 @@ namespace FarmCentral.Domain.Entities;
 public enum LivestockType { Cattle = 1, Goat = 2, Pig = 3, Poultry = 4, Fish = 5, Sheep = 6, Horse = 7, Other = 99 }
 public enum LivestockStatus { Active = 1, Sold = 2, Deceased = 3, Transferred = 4 }
 public enum LivestockGender { Male = 1, Female = 2, Unknown = 3 }
-public enum AcquisitionType { Purchased = 1, BornOnFarm = 2 }
+public enum AcquisitionType { Unknown = 0, Purchased = 1, BornOnFarm = 2 }
 public enum HealthStatus { Healthy = 1, Sick = 2, UnderTreatment = 3, Recovered = 4 }
 public enum BreedingStatus { Available = 1, Pregnant = 2, Nursing = 3, Retired = 4 }
 
