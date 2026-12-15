@@ -142,7 +142,9 @@ public partial class AddProductionGroupsAndFeedInventory : Migration
                 PurchaseReference nvarchar(80) NOT NULL,
                 PurchaseDate date NOT NULL,
                 QuantityPurchasedKg decimal(12,3) NOT NULL,
-                UnitPrice decimal(18,2) NOT NULL,
+                PackageCount decimal(10,2) NOT NULL,
+                UnitWeightKg decimal(10,3) NOT NULL,
+                PricePerPackage decimal(18,2) NOT NULL,
                 DiscountAmount decimal(18,2) NOT NULL,
                 DeliveryCost decimal(18,2) NOT NULL,
                 TotalCost decimal(18,2) NOT NULL,
@@ -159,7 +161,7 @@ public partial class AddProductionGroupsAndFeedInventory : Migration
                 CONSTRAINT FK_FeedPurchases_ProductionGroups_GroupId FOREIGN KEY (ProductionGroupId) REFERENCES ProductionGroups(Id)
             );
             CREATE UNIQUE INDEX IX_FeedPurchases_PurchaseReference ON FeedPurchases(PurchaseReference);
-            CREATE INDEX IX_FeedPurchases_Product_PurchaseDate ON FeedPurchases(FeedProductId, PurchaseDate);
+            CREATE INDEX IX_FeedPurchases_FeedProductId_PurchaseDate ON FeedPurchases(FeedProductId, PurchaseDate);
             CREATE INDEX IX_FeedPurchases_ProductionGroupId ON FeedPurchases(ProductionGroupId);
 
             CREATE TABLE FeedStockTransactions (
