@@ -1,20 +1,15 @@
 services:
-  postgres:
-    image: postgres:16
-    container_name: farmcentral-postgres
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: farmcentral-sqlserver
     environment:
-      POSTGRES_DB: farmcentral
-      POSTGRES_USER: farmcentral
-      POSTGRES_PASSWORD: local_dev_password
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-YourStrong!Passw0rd}
     ports:
-      - "5432:5432"
+      - "1433:1433"
     volumes:
-      - farmcentral-postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U farmcentral -d farmcentral"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+      - farmcentral-sqlserver-data:/var/opt/mssql
 
 volumes:
-  farmcentral-postgres-data:
+  farmcentral-sqlserver-data:
