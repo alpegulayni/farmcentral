@@ -886,7 +886,9 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
                 b.Property<string>("PurchaseReference").IsRequired().HasColumnType("nvarchar(80)");
                 b.Property<DateOnly>("PurchaseDate").HasColumnType("date");
                 b.Property<decimal>("QuantityPurchasedKg").HasColumnType("decimal(12,3)");
-                b.Property<decimal>("UnitPrice").HasColumnType("decimal(18,2)");
+                b.Property<decimal>("PackageCount").HasColumnType("decimal(10,2)");
+                b.Property<decimal>("UnitWeightKg").HasColumnType("decimal(10,3)");
+                b.Property<decimal>("PricePerPackage").HasColumnType("decimal(18,2)");
                 b.Property<decimal>("DiscountAmount").HasColumnType("decimal(18,2)");
                 b.Property<decimal>("DeliveryCost").HasColumnType("decimal(18,2)");
                 b.Property<decimal>("TotalCost").HasColumnType("decimal(18,2)");
