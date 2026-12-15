@@ -17,6 +17,20 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
     public DbSet<LivestockStudRecord> LivestockStudRecords => Set<LivestockStudRecord>();
     public DbSet<LivestockFeedingRecord> LivestockFeedingRecords => Set<LivestockFeedingRecord>();
 
+    public DbSet<LivestockBatch> LivestockBatches => Set<LivestockBatch>();
+    public DbSet<ProductionGroup> ProductionGroups => Set<ProductionGroup>();
+    public DbSet<LivestockBatchMember> LivestockBatchMembers => Set<LivestockBatchMember>();
+    public DbSet<ProductionGroupMember> ProductionGroupMembers => Set<ProductionGroupMember>();
+    public DbSet<LivestockProductionStageHistory> LivestockProductionStageHistory => Set<LivestockProductionStageHistory>();
+    public DbSet<FeedProduct> FeedProducts => Set<FeedProduct>();
+    public DbSet<FeedSupplier> FeedSuppliers => Set<FeedSupplier>();
+    public DbSet<FeedSupplierPrice> FeedSupplierPrices => Set<FeedSupplierPrice>();
+    public DbSet<FeedPurchase> FeedPurchases => Set<FeedPurchase>();
+    public DbSet<FeedStockTransaction> FeedStockTransactions => Set<FeedStockTransaction>();
+    public DbSet<FeedConsumptionRecord> FeedConsumptionRecords => Set<FeedConsumptionRecord>();
+    public DbSet<ProductionGroupExpense> ProductionGroupExpenses => Set<ProductionGroupExpense>();
+    public DbSet<ProductionGroupValuation> ProductionGroupValuations => Set<ProductionGroupValuation>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -39,6 +53,142 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
             e.HasOne<LivestockEntity>().WithMany().HasForeignKey(x => x.FatherId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => x.MicrochipNumber); e.HasIndex(x => new { x.Type, x.Status });
         });
+
+        modelBuilder.Entity<LivestockBatch>(e =>
+        {
+            e.ToTable("LivestockBatches"); e.HasKey(x => x.Id);
+            e.Property(x => x.BatchNumber).HasMaxLength(50).IsRequired();
+            e.HasIndex(x => x.BatchNumber).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            e.Property(x => x.LivestockType).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+        });
+        modelBuilder.Entity<ProductionGroup>(e =>
+        {
+            e.ToTable("ProductionGroups"); e.HasKey(x => x.Id);
+            e.Property(x => x.GroupNumber).HasMaxLength(50).IsRequired();
+            e.HasIndex(x => x.GroupNumber).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            e.Property(x => x.LivestockType).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Purpose).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+            e.HasOne<LivestockBatch>().WithMany().HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.BatchId, x.Status });
+        });
+        modelBuilder.Entity<LivestockBatchMember>(e =>
+        {
+            e.ToTable("LivestockBatchMembers"); e.HasKey(x => x.Id);
+            e.HasOne<LivestockBatch>().WithMany().HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LivestockEntity>().WithMany().HasForeignKey(x => x.LivestockId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.BatchId, x.LivestockId }).IsUnique();
+            e.HasIndex(x => x.LivestockId);
+        });
+        modelBuilder.Entity<ProductionGroupMember>(e =>
+        {
+            e.ToTable("ProductionGroupMembers"); e.HasKey(x => x.Id);
+            e.Property(x => x.ExitReason).HasConversion<string>().HasMaxLength(30);
+            e.HasOne<ProductionGroup>().WithMany().HasForeignKey(x => x.ProductionGroupId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LivestockEntity>().WithMany().HasForeignKey(x => x.LivestockId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.ProductionGroupId, x.LivestockId, x.JoinedOn }).IsUnique();
+            e.HasIndex(x => x.LivestockId).IsUnique().HasFilter("[LeftOn] IS NULL");
+        });
+        modelBuilder.Entity<LivestockProductionStageHistory>(e =>
+        {
+            e.ToTable("LivestockProductionStageHistory"); e.HasKey(x => x.Id);
+            e.Property(x => x.Stage).HasConversion<string>().HasMaxLength(30);
+            e.HasOne<LivestockEntity>().WithMany().HasForeignKey(x => x.LivestockId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ProductionGroup>().WithMany().HasForeignKey(x => x.ProductionGroupId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.LivestockId, x.StartedOn });
+        });
+        modelBuilder.Entity<FeedProduct>(e =>
+        {
+            e.ToTable("FeedProducts"); e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            e.Property(x => x.Brand).HasMaxLength(100);
+            e.Property(x => x.DefaultUnitWeightKg).HasPrecision(10, 3);
+            e.HasIndex(x => new { x.Name, x.Brand });
+        });
+        modelBuilder.Entity<FeedSupplier>(e =>
+        {
+            e.ToTable("FeedSuppliers"); e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            e.Property(x => x.ContactPerson).HasMaxLength(150);
+            e.Property(x => x.PhoneNumber).HasMaxLength(50);
+            e.Property(x => x.Email).HasMaxLength(150);
+        });
+        modelBuilder.Entity<FeedSupplierPrice>(e =>
+        {
+            e.ToTable("FeedSupplierPrices"); e.HasKey(x => x.Id);
+            e.Property(x => x.PricePerUnit).HasPrecision(18, 2);
+            e.Property(x => x.UnitWeightKg).HasPrecision(10, 3);
+            e.HasOne<FeedProduct>().WithMany().HasForeignKey(x => x.FeedProductId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<FeedSupplier>().WithMany().HasForeignKey(x => x.FeedSupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.FeedProductId, x.FeedSupplierId, x.EffectiveFrom });
+        });
+        modelBuilder.Entity<FeedPurchase>(e =>
+        {
+            e.ToTable("FeedPurchases"); e.HasKey(x => x.Id);
+            e.Property(x => x.PurchaseReference).HasMaxLength(80).IsRequired();
+            e.HasIndex(x => x.PurchaseReference).IsUnique();
+            e.Property(x => x.ProductionStage).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.QuantityPurchasedKg).HasPrecision(12, 3);
+            e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            e.Property(x => x.DiscountAmount).HasPrecision(18, 2);
+            e.Property(x => x.DeliveryCost).HasPrecision(18, 2);
+            e.Property(x => x.TotalCost).HasPrecision(18, 2);
+            e.HasOne<FeedProduct>().WithMany().HasForeignKey(x => x.FeedProductId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<FeedSupplier>().WithMany().HasForeignKey(x => x.FeedSupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LivestockBatch>().WithMany().HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ProductionGroup>().WithMany().HasForeignKey(x => x.ProductionGroupId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.FeedProductId, x.PurchaseDate });
+            e.HasIndex(x => x.ProductionGroupId);
+        });
+        modelBuilder.Entity<FeedStockTransaction>(e =>
+        {
+            e.ToTable("FeedStockTransactions"); e.HasKey(x => x.Id);
+            e.Property(x => x.TransactionType).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.QuantityKg).HasPrecision(12, 3);
+            e.Property(x => x.UnitCost).HasPrecision(18, 2);
+            e.HasOne<FeedProduct>().WithMany().HasForeignKey(x => x.FeedProductId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<FeedPurchase>().WithMany().HasForeignKey(x => x.FeedPurchaseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ProductionGroup>().WithMany().HasForeignKey(x => x.ProductionGroupId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.FeedProductId, x.TransactionDate });
+        });
+        modelBuilder.Entity<FeedConsumptionRecord>(e =>
+        {
+            e.ToTable("FeedConsumptionRecords"); e.HasKey(x => x.Id);
+            e.Property(x => x.QuantityKg).HasPrecision(12, 3);
+            e.Property(x => x.RecordedBy).HasMaxLength(150);
+            e.HasOne<FeedProduct>().WithMany().HasForeignKey(x => x.FeedProductId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<FeedPurchase>().WithMany().HasForeignKey(x => x.FeedPurchaseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ProductionGroup>().WithMany().HasForeignKey(x => x.ProductionGroupId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LivestockEntity>().WithMany().HasForeignKey(x => x.LivestockId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LivestockProductionStageHistory>().WithMany().HasForeignKey(x => x.StageHistoryId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.ProductionGroupId, x.ConsumptionDate });
+            e.HasIndex(x => new { x.FeedPurchaseId, x.ConsumptionDate });
+        });
+        modelBuilder.Entity<ProductionGroupExpense>(e =>
+        {
+            e.ToTable("ProductionGroupExpenses"); e.HasKey(x => x.Id);
+            e.Property(x => x.Category).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Description).HasMaxLength(250).IsRequired();
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.HasOne<ProductionGroup>().WithMany().HasForeignKey(x => x.ProductionGroupId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.ProductionGroupId, x.ExpenseDate });
+        });
+        modelBuilder.Entity<ProductionGroupValuation>(e =>
+        {
+            e.ToTable("ProductionGroupValuations"); e.HasKey(x => x.Id);
+            e.Property(x => x.AverageWeightKg).HasPrecision(10, 2);
+            e.Property(x => x.ExpectedPricePerKg).HasPrecision(18, 2);
+            e.Property(x => x.EstimatedMarketValue).HasPrecision(18, 2);
+            e.Property(x => x.AccumulatedCost).HasPrecision(18, 2);
+            e.Property(x => x.ProjectedProfit).HasPrecision(18, 2);
+            e.HasOne<ProductionGroup>().WithMany().HasForeignKey(x => x.ProductionGroupId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.ProductionGroupId, x.ValuationDate });
+        });
+
         ConfigureAnimalRecord<LivestockWeightHistory>(modelBuilder, "LivestockWeightHistory");
         ConfigureAnimalRecord<LivestockHealthRecord>(modelBuilder, "LivestockHealthRecords");
         ConfigureAnimalRecord<LivestockVaccination>(modelBuilder, "LivestockVaccinations");
