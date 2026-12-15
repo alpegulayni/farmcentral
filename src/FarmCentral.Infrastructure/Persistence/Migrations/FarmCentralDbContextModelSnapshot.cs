@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable enable annotations
+#nullable disable warnings
 
 namespace FarmCentral.Infrastructure.Persistence.Migrations
 {
