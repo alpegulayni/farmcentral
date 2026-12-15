@@ -210,6 +210,9 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
         if (target is null) return NotFound("Target group was not found.");
         if (target.LivestockType != (await db.Livestock.Where(x => x.Id == livestockId).Select(x => x.Type).FirstOrDefaultAsync(ct))) return BadRequest("Target group livestock type does not match.");
         if (target.Id == groupId) return BadRequest("Target group must be different.");
+        if (target.BatchId != group.BatchId) return BadRequest("Livestock can only be transferred between groups in the same batch.");
+        if (!await db.LivestockBatchMembers.AnyAsync(x => x.BatchId == target.BatchId && x.LivestockId == livestockId && x.RemovedOn == null, ct))
+            return BadRequest("Livestock must remain an active member of the group's batch.");
         if (await db.ProductionGroupMembers.AnyAsync(x => x.LivestockId == livestockId && x.LeftOn == null && x.ProductionGroupId != groupId, ct)) return Conflict("Livestock already has another active group membership.");
         member.LeftOn = request.TransferDate; member.ExitReason = GroupMemberExitReason.Transferred;
         db.ProductionGroupMembers.Add(new ProductionGroupMember { ProductionGroupId = target.Id, LivestockId = livestockId, JoinedOn = request.TransferDate, Notes = Normalize(request.Notes) });
