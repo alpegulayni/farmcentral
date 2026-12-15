@@ -196,7 +196,7 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
         var batchMember = await db.LivestockBatchMembers.FirstOrDefaultAsync(x =>
             x.BatchId == group.BatchId && x.LivestockId == animal.Id && x.RemovedOn == null, ct);
         if (batchMember is null) return BadRequest("Livestock must be added to the production group's batch before it can be assigned.");
-        db.ProductionGroupMembers.Add(new ProductionGroupMember { ProductionGroupId = group.Id, LivestockId = animal.Id, JoinedOn = request.JoinedOn, Notes = Normalize(request.Notes) });
+        db.ProductionGroupMembers.Add(new ProductionGroupMember { ProductionGroupId = group.Id, BatchId = group.BatchId, LivestockId = animal.Id, JoinedOn = request.JoinedOn, Notes = Normalize(request.Notes) });
         await db.SaveChangesAsync(ct);
         return Ok(new { groupId, livestockId = animal.Id, request.JoinedOn });
     }
@@ -217,7 +217,7 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
             return BadRequest("Livestock must remain an active member of the group's batch.");
         if (await db.ProductionGroupMembers.AnyAsync(x => x.LivestockId == livestockId && x.LeftOn == null && x.ProductionGroupId != groupId, ct)) return Conflict("Livestock already has another active group membership.");
         member.LeftOn = request.TransferDate; member.ExitReason = GroupMemberExitReason.Transferred;
-        db.ProductionGroupMembers.Add(new ProductionGroupMember { ProductionGroupId = target.Id, LivestockId = livestockId, JoinedOn = request.TransferDate, Notes = Normalize(request.Notes) });
+        db.ProductionGroupMembers.Add(new ProductionGroupMember { ProductionGroupId = target.Id, BatchId = target.BatchId, LivestockId = livestockId, JoinedOn = request.TransferDate, Notes = Normalize(request.Notes) });
         await db.SaveChangesAsync(ct);
         return Ok(new { livestockId, fromGroupId = groupId, toGroupId = target.Id, request.TransferDate });
     }
