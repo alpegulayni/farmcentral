@@ -1,9 +1,13 @@
+using FarmCentral.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 namespace FarmCentral.Infrastructure.Persistence.Migrations;
 
+[DbContext(typeof(FarmCentralDbContext))]
+[Migration("20261215043000_AddProductionGroupsAndFeedInventory")]
 public partial class AddProductionGroupsAndFeedInventory : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
