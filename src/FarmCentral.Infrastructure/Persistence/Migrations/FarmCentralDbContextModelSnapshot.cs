@@ -807,7 +807,7 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
                 b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
                 b.HasKey("Id");
                 b.HasIndex("ProductionGroupId", "LivestockId", "JoinedOn").IsUnique();
-                b.HasIndex("LivestockId").IsUnique().HasFilter("[LeftOn] IS NULL").HasFilter("[LeftOn] IS NULL");
+                b.HasIndex("LivestockId").IsUnique().HasFilter("[LeftOn] IS NULL");
                 b.ToTable("ProductionGroupMembers", (string)null);
             });
 
