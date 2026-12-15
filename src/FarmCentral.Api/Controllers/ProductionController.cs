@@ -206,11 +206,13 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
     {
         var member = await db.ProductionGroupMembers.FirstOrDefaultAsync(x => x.ProductionGroupId == groupId && x.LivestockId == livestockId && x.LeftOn == null, ct);
         if (member is null) return NotFound("Active group membership was not found.");
+        var sourceGroup = await db.ProductionGroups.FirstOrDefaultAsync(x => x.Id == groupId, ct);
+        if (sourceGroup is null) return NotFound("Source group was not found.");
         var target = await db.ProductionGroups.FirstOrDefaultAsync(x => x.Id == request.TargetGroupId, ct);
         if (target is null) return NotFound("Target group was not found.");
-        if (target.LivestockType != (await db.Livestock.Where(x => x.Id == livestockId).Select(x => x.Type).FirstOrDefaultAsync(ct))) return BadRequest("Target group livestock type does not match.");
+        if (target.LivestockType != sourceGroup.LivestockType) return BadRequest("Target group livestock type does not match.");
         if (target.Id == groupId) return BadRequest("Target group must be different.");
-        if (target.BatchId != group.BatchId) return BadRequest("Livestock can only be transferred between groups in the same batch.");
+        if (target.BatchId != sourceGroup.BatchId) return BadRequest("Livestock can only be transferred between groups in the same batch.");
         if (!await db.LivestockBatchMembers.AnyAsync(x => x.BatchId == target.BatchId && x.LivestockId == livestockId && x.RemovedOn == null, ct))
             return BadRequest("Livestock must remain an active member of the group's batch.");
         if (await db.ProductionGroupMembers.AnyAsync(x => x.LivestockId == livestockId && x.LeftOn == null && x.ProductionGroupId != groupId, ct)) return Conflict("Livestock already has another active group membership.");
