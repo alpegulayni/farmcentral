@@ -103,7 +103,9 @@ public sealed class FeedPurchase : Entity
     public string PurchaseReference { get; set; } = string.Empty;
     public DateOnly PurchaseDate { get; set; }
     public decimal QuantityPurchasedKg { get; set; }
-    public decimal UnitPrice { get; set; }
+    public decimal PackageCount { get; set; }
+    public decimal UnitWeightKg { get; set; }
+    public decimal PricePerPackage { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal DeliveryCost { get; set; }
     public decimal TotalCost { get; set; }
