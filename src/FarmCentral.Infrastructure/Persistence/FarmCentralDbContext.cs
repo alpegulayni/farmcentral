@@ -83,6 +83,7 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
             e.HasOne<LivestockEntity>().WithMany().HasForeignKey(x => x.LivestockId).OnDelete(DeleteBehavior.Restrict);
             e.HasAlternateKey(x => new { x.BatchId, x.LivestockId });
             e.HasIndex(x => x.LivestockId);
+            e.HasIndex(x => x.LivestockId).IsUnique().HasFilter("[RemovedOn] IS NULL");
         });
         modelBuilder.Entity<ProductionGroupMember>(e =>
         {
