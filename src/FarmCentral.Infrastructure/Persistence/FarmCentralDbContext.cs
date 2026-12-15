@@ -74,21 +74,23 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
             e.HasOne<LivestockBatch>().WithMany().HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.BatchId, x.Status });
+            e.HasAlternateKey(x => new { x.Id, x.BatchId });
         });
         modelBuilder.Entity<LivestockBatchMember>(e =>
         {
             e.ToTable("LivestockBatchMembers"); e.HasKey(x => x.Id);
             e.HasOne<LivestockBatch>().WithMany().HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<LivestockEntity>().WithMany().HasForeignKey(x => x.LivestockId).OnDelete(DeleteBehavior.Restrict);
-            e.HasIndex(x => new { x.BatchId, x.LivestockId });
+            e.HasAlternateKey(x => new { x.BatchId, x.LivestockId });
             e.HasIndex(x => x.LivestockId);
+            e.HasIndex(x => x.LivestockId).IsUnique().HasFilter("[RemovedOn] IS NULL");
         });
         modelBuilder.Entity<ProductionGroupMember>(e =>
         {
             e.ToTable("ProductionGroupMembers"); e.HasKey(x => x.Id);
             e.Property(x => x.ExitReason).HasConversion<string>().HasMaxLength(30);
-            e.HasOne<ProductionGroup>().WithMany().HasForeignKey(x => x.ProductionGroupId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<LivestockEntity>().WithMany().HasForeignKey(x => x.LivestockId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ProductionGroup>().WithMany().HasForeignKey(x => new { x.ProductionGroupId, x.BatchId }).HasPrincipalKey(x => new { x.Id, x.BatchId }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LivestockBatchMember>().WithMany().HasForeignKey(x => new { x.BatchId, x.LivestockId }).HasPrincipalKey(x => new { x.BatchId, x.LivestockId }).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.ProductionGroupId, x.LivestockId, x.JoinedOn }).IsUnique();
             e.HasIndex(x => x.LivestockId).IsUnique().HasFilter("[LeftOn] IS NULL");
         });

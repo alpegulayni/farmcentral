@@ -67,8 +67,16 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
     public async Task<IActionResult> GetBatches(CancellationToken ct)
     {
         var rows = await db.LivestockBatches.AsNoTracking().OrderByDescending(x => x.StartDate)
-            .Select(x => new { x.Id, x.BatchNumber, x.Name, LivestockType = x.LivestockType.ToString(), x.StartDate, x.EndDate, Status = x.Status.ToString(), x.Notes,
-                MemberCount = db.LivestockBatchMembers.Count(m => m.BatchId == x.Id && m.RemovedOn == null) }).ToListAsync(ct);
+            .Select(x => new {
+                x.Id, x.BatchNumber, x.Name, LivestockType = x.LivestockType.ToString(), x.StartDate, x.EndDate, Status = x.Status.ToString(), x.Notes,
+                TotalLivestock = db.LivestockBatchMembers.Count(m => m.BatchId == x.Id && m.RemovedOn == null),
+                TotalPurchaseAmount = db.LivestockBatchMembers.Where(m => m.BatchId == x.Id && m.RemovedOn == null)
+                    .Join(db.Livestock, m => m.LivestockId, l => l.Id, (m, l) => l.PurchaseAmount ?? 0m).Sum(),
+                AssignedLivestock = db.LivestockBatchMembers.Where(m => m.BatchId == x.Id && m.RemovedOn == null)
+                    .Count(m => db.ProductionGroupMembers.Any(gm => gm.LivestockId == m.LivestockId && gm.LeftOn == null)),
+                UnassignedLivestock = db.LivestockBatchMembers.Where(m => m.BatchId == x.Id && m.RemovedOn == null)
+                    .Count(m => !db.ProductionGroupMembers.Any(gm => gm.LivestockId == m.LivestockId && gm.LeftOn == null))
+            }).ToListAsync(ct);
         return Ok(rows);
     }
 
@@ -82,6 +90,69 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
         db.LivestockBatches.Add(batch);
         await db.SaveChangesAsync(ct);
         return CreatedAtAction(nameof(GetBatches), new { id = batch.Id }, new { batch.Id, batch.BatchNumber, batch.Name, LivestockType = batch.LivestockType.ToString(), batch.StartDate, Status = batch.Status.ToString(), batch.Notes });
+    }
+
+    [HttpGet("batches/{batchId:guid}/members")]
+    public async Task<IActionResult> GetBatchMembers(Guid batchId, CancellationToken ct)
+    {
+        if (!await db.LivestockBatches.AnyAsync(x => x.Id == batchId, ct))
+            return NotFound("Batch was not found.");
+
+        var members = await (
+            from membership in db.LivestockBatchMembers.AsNoTracking()
+            join animal in db.Livestock.AsNoTracking() on membership.LivestockId equals animal.Id
+            where membership.BatchId == batchId && membership.RemovedOn == null
+            orderby membership.JoinedOn descending
+            select new {
+                membership.Id, membership.LivestockId, animal.TagNumber, animal.Name,
+                Type = animal.Type.ToString(), animal.Breed, animal.Gender, animal.CurrentWeight,
+                animal.PurchaseAmount, membership.JoinedOn,
+                IsAssignedToGroup = db.ProductionGroupMembers.Any(gm => gm.LivestockId == animal.Id && gm.LeftOn == null)
+            }).ToListAsync(ct);
+
+        return Ok(members);
+    }
+
+    [HttpPost("batches/{batchId:guid}/members")]
+    public async Task<IActionResult> AddBatchMembers(Guid batchId, AddBatchMembersRequest request, CancellationToken ct)
+    {
+        var batch = await db.LivestockBatches.FirstOrDefaultAsync(x => x.Id == batchId, ct);
+        if (batch is null) return NotFound("Batch was not found.");
+        if (batch.Status != LivestockBatchStatus.Active) return Conflict("Livestock can only be added to an active batch.");
+        if (request.LivestockIds is null || request.LivestockIds.Count == 0) return BadRequest("At least one livestock ID is required.");
+        if (request.LivestockIds.Any(x => x == Guid.Empty) || request.LivestockIds.Distinct().Count() != request.LivestockIds.Count)
+            return BadRequest("Livestock IDs must be valid and unique.");
+
+        var animals = await db.Livestock.Where(x => request.LivestockIds.Contains(x.Id)).ToListAsync(ct);
+        if (animals.Count != request.LivestockIds.Count) return NotFound("One or more livestock records were not found.");
+        if (animals.Any(x => x.Type != batch.LivestockType)) return BadRequest("All livestock must match the batch livestock type.");
+        if (animals.Any(x => x.Status != LivestockStatus.Active)) return Conflict("Only active livestock can be added to a batch.");
+
+        var alreadyInBatch = await db.LivestockBatchMembers.AnyAsync(x =>
+            request.LivestockIds.Contains(x.LivestockId) && x.RemovedOn == null, ct);
+        if (alreadyInBatch) return Conflict("One or more livestock already belong to an active batch.");
+
+        foreach (var animal in animals)
+            db.LivestockBatchMembers.Add(new LivestockBatchMember {
+                BatchId = batchId, LivestockId = animal.Id, JoinedOn = request.JoinedOn, Notes = Normalize(request.Notes)
+            });
+
+        await db.SaveChangesAsync(ct);
+        return Ok(new { batchId, addedCount = animals.Count, request.JoinedOn });
+    }
+
+    [HttpDelete("batches/{batchId:guid}/members/{livestockId:guid}")]
+    public async Task<IActionResult> RemoveBatchMember(Guid batchId, Guid livestockId, CancellationToken ct)
+    {
+        var membership = await db.LivestockBatchMembers.FirstOrDefaultAsync(x =>
+            x.BatchId == batchId && x.LivestockId == livestockId && x.RemovedOn == null, ct);
+        if (membership is null) return NotFound("Active batch membership was not found.");
+        if (await db.ProductionGroupMembers.AnyAsync(x => x.LivestockId == livestockId && x.LeftOn == null, ct))
+            return Conflict("Remove the livestock from its active production group before removing it from the batch.");
+
+        membership.RemovedOn = DateOnly.FromDateTime(DateTime.UtcNow);
+        await db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     [HttpGet("groups")]
@@ -121,9 +192,11 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
         if (animal is null) return NotFound("Livestock was not found.");
         if (animal.Type != group.LivestockType) return BadRequest("Livestock type must match the production group.");
         if (await db.ProductionGroupMembers.AnyAsync(x => x.LivestockId == animal.Id && x.LeftOn == null, ct)) return Conflict("Livestock already belongs to an active production group.");
-        var batchMember = await db.LivestockBatchMembers.FirstOrDefaultAsync(x => x.BatchId == group.BatchId && x.LivestockId == animal.Id && x.RemovedOn == null, ct);
-        if (batchMember is null) db.LivestockBatchMembers.Add(new LivestockBatchMember { BatchId = group.BatchId, LivestockId = animal.Id, JoinedOn = request.JoinedOn });
-        db.ProductionGroupMembers.Add(new ProductionGroupMember { ProductionGroupId = group.Id, LivestockId = animal.Id, JoinedOn = request.JoinedOn, Notes = Normalize(request.Notes) });
+        if (group.Status != ProductionGroupStatus.Active) return Conflict("Livestock can only be assigned to an active production group.");
+        var batchMember = await db.LivestockBatchMembers.FirstOrDefaultAsync(x =>
+            x.BatchId == group.BatchId && x.LivestockId == animal.Id && x.RemovedOn == null, ct);
+        if (batchMember is null) return BadRequest("Livestock must be added to the production group's batch before it can be assigned.");
+        db.ProductionGroupMembers.Add(new ProductionGroupMember { ProductionGroupId = group.Id, BatchId = group.BatchId, LivestockId = animal.Id, JoinedOn = request.JoinedOn, Notes = Normalize(request.Notes) });
         await db.SaveChangesAsync(ct);
         return Ok(new { groupId, livestockId = animal.Id, request.JoinedOn });
     }
@@ -133,13 +206,18 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
     {
         var member = await db.ProductionGroupMembers.FirstOrDefaultAsync(x => x.ProductionGroupId == groupId && x.LivestockId == livestockId && x.LeftOn == null, ct);
         if (member is null) return NotFound("Active group membership was not found.");
+        var sourceGroup = await db.ProductionGroups.FirstOrDefaultAsync(x => x.Id == groupId, ct);
+        if (sourceGroup is null) return NotFound("Source group was not found.");
         var target = await db.ProductionGroups.FirstOrDefaultAsync(x => x.Id == request.TargetGroupId, ct);
         if (target is null) return NotFound("Target group was not found.");
-        if (target.LivestockType != (await db.Livestock.Where(x => x.Id == livestockId).Select(x => x.Type).FirstOrDefaultAsync(ct))) return BadRequest("Target group livestock type does not match.");
+        if (target.LivestockType != sourceGroup.LivestockType) return BadRequest("Target group livestock type does not match.");
         if (target.Id == groupId) return BadRequest("Target group must be different.");
+        if (target.BatchId != sourceGroup.BatchId) return BadRequest("Livestock can only be transferred between groups in the same batch.");
+        if (!await db.LivestockBatchMembers.AnyAsync(x => x.BatchId == target.BatchId && x.LivestockId == livestockId && x.RemovedOn == null, ct))
+            return BadRequest("Livestock must remain an active member of the group's batch.");
         if (await db.ProductionGroupMembers.AnyAsync(x => x.LivestockId == livestockId && x.LeftOn == null && x.ProductionGroupId != groupId, ct)) return Conflict("Livestock already has another active group membership.");
         member.LeftOn = request.TransferDate; member.ExitReason = GroupMemberExitReason.Transferred;
-        db.ProductionGroupMembers.Add(new ProductionGroupMember { ProductionGroupId = target.Id, LivestockId = livestockId, JoinedOn = request.TransferDate, Notes = Normalize(request.Notes) });
+        db.ProductionGroupMembers.Add(new ProductionGroupMember { ProductionGroupId = target.Id, BatchId = target.BatchId, LivestockId = livestockId, JoinedOn = request.TransferDate, Notes = Normalize(request.Notes) });
         await db.SaveChangesAsync(ct);
         return Ok(new { livestockId, fromGroupId = groupId, toGroupId = target.Id, request.TransferDate });
     }
@@ -358,6 +436,7 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
 
     public sealed record CreateBatchRequest(string BatchNumber, string Name, string LivestockType, DateOnly StartDate, string? Notes);
     public sealed record CreateGroupRequest(Guid BatchId, string GroupNumber, string Name, string Purpose, DateOnly StartDate, string? Notes);
+    public sealed record AddBatchMembersRequest(List<Guid> LivestockIds, DateOnly JoinedOn, string? Notes);
     public sealed record AddGroupMemberRequest(Guid LivestockId, DateOnly JoinedOn, string? Notes);
     public sealed record TransferGroupMemberRequest(Guid TargetGroupId, DateOnly TransferDate, string? Notes);
     public sealed record FeedProductRequest(string Name, string? Brand, string? Description, decimal DefaultUnitWeightKg);
