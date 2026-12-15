@@ -2,6 +2,7 @@ using FarmCentral.Application.Abstractions;
 using FarmCentral.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json.Serialization;
 
 namespace FarmCentral.Api.Controllers;
 
@@ -234,8 +235,8 @@ public sealed class ProductionManagementController(IFarmCentralDbContext db) : C
     }
 }
 
-public sealed record CreateBatchRequest(string BatchNumber, string Name, LivestockType LivestockType, DateOnly StartDate, string? Notes);
-public sealed record CreateGroupRequest(Guid BatchId, string GroupNumber, string Name, ProductionPurpose Purpose, DateOnly StartDate, string? Notes);
+public sealed record CreateBatchRequest(string BatchNumber, string Name, [property: JsonConverter(typeof(JsonStringEnumConverter))] LivestockType LivestockType, DateOnly StartDate, string? Notes);
+public sealed record CreateGroupRequest(Guid BatchId, string GroupNumber, string Name, [property: JsonConverter(typeof(JsonStringEnumConverter))] ProductionPurpose Purpose, DateOnly StartDate, string? Notes);
 public sealed record AddGroupMemberRequest(Guid LivestockId, DateOnly JoinedOn);
 public sealed record TransferMemberRequest(Guid LivestockId, Guid TargetGroupId, DateOnly TransferDate);
 public sealed record RecordStageRequest(Guid LivestockId, ProductionStage Stage, DateOnly StartedOn, string? Notes);
