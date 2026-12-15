@@ -14,5 +14,18 @@ public interface IFarmCentralDbContext
     DbSet<FarmCentral.Domain.Entities.LivestockHeatRecord> LivestockHeatRecords { get; }
     DbSet<FarmCentral.Domain.Entities.LivestockStudRecord> LivestockStudRecords { get; }
     DbSet<FarmCentral.Domain.Entities.LivestockFeedingRecord> LivestockFeedingRecords { get; }
+    DbSet<FarmCentral.Domain.Entities.LivestockBatch> LivestockBatches { get; }
+    DbSet<FarmCentral.Domain.Entities.ProductionGroup> ProductionGroups { get; }
+    DbSet<FarmCentral.Domain.Entities.LivestockBatchMember> LivestockBatchMembers { get; }
+    DbSet<FarmCentral.Domain.Entities.ProductionGroupMember> ProductionGroupMembers { get; }
+    DbSet<FarmCentral.Domain.Entities.LivestockProductionStageHistory> LivestockProductionStageHistory { get; }
+    DbSet<FarmCentral.Domain.Entities.FeedProduct> FeedProducts { get; }
+    DbSet<FarmCentral.Domain.Entities.FeedSupplier> FeedSuppliers { get; }
+    DbSet<FarmCentral.Domain.Entities.FeedSupplierPrice> FeedSupplierPrices { get; }
+    DbSet<FarmCentral.Domain.Entities.FeedPurchase> FeedPurchases { get; }
+    DbSet<FarmCentral.Domain.Entities.FeedStockTransaction> FeedStockTransactions { get; }
+    DbSet<FarmCentral.Domain.Entities.FeedConsumptionRecord> FeedConsumptionRecords { get; }
+    DbSet<FarmCentral.Domain.Entities.ProductionGroupExpense> ProductionGroupExpenses { get; }
+    DbSet<FarmCentral.Domain.Entities.ProductionGroupValuation> ProductionGroupValuations { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
