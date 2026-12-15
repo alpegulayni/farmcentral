@@ -83,10 +83,10 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
     [HttpPost("batches")]
     public async Task<IActionResult> CreateBatch(CreateBatchRequest request, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.BatchNumber) || string.IsNullOrWhiteSpace(request.Name)) return BadRequest("Stock-in reference and name are required.");
+        if (string.IsNullOrWhiteSpace(request.Name)) return BadRequest("Stock-in name is required.");
         if (!Enum.TryParse<LivestockType>(request.LivestockType, true, out var type) || !Enum.IsDefined(type)) return BadRequest("Invalid livestock type.");
-        if (await db.LivestockBatches.AnyAsync(x => x.BatchNumber == request.BatchNumber.Trim(), ct)) return Conflict("Stock-in reference already exists.");
-        var batch = new LivestockBatch { BatchNumber = request.BatchNumber.Trim(), Name = request.Name.Trim(), LivestockType = type, StartDate = request.StartDate, Notes = Normalize(request.Notes) };
+        var batchNumber = $"STK-{Guid.NewGuid():N}"[..16].ToUpperInvariant();
+        var batch = new LivestockBatch { BatchNumber = batchNumber, Name = request.Name.Trim(), LivestockType = type, StartDate = request.StartDate, Notes = Normalize(request.Notes) };
         db.LivestockBatches.Add(batch);
         await db.SaveChangesAsync(ct);
         return CreatedAtAction(nameof(GetBatches), new { id = batch.Id }, new { batch.Id, batch.BatchNumber, batch.Name, LivestockType = batch.LivestockType.ToString(), batch.StartDate, Status = batch.Status.ToString(), batch.Notes });
@@ -174,10 +174,10 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
     {
         var batch = await db.LivestockBatches.FirstOrDefaultAsync(x => x.Id == request.BatchId, ct);
         if (batch is null) return NotFound("Batch was not found.");
-        if (string.IsNullOrWhiteSpace(request.GroupNumber) || string.IsNullOrWhiteSpace(request.Name)) return BadRequest("Group number and name are required.");
+        if (string.IsNullOrWhiteSpace(request.Name)) return BadRequest("Production group name is required.");
         if (!Enum.TryParse<ProductionPurpose>(request.Purpose, true, out var purpose) || !Enum.IsDefined(purpose)) return BadRequest("Invalid production purpose.");
-        if (await db.ProductionGroups.AnyAsync(x => x.GroupNumber == request.GroupNumber.Trim(), ct)) return Conflict("Group number already exists.");
-        var group = new ProductionGroup { BatchId = batch.Id, GroupNumber = request.GroupNumber.Trim(), Name = request.Name.Trim(), LivestockType = batch.LivestockType, Purpose = purpose, StartDate = request.StartDate, Notes = Normalize(request.Notes) };
+        var groupNumber = $"GRP-{Guid.NewGuid():N}"[..16].ToUpperInvariant();
+        var group = new ProductionGroup { BatchId = batch.Id, GroupNumber = groupNumber, Name = request.Name.Trim(), LivestockType = batch.LivestockType, Purpose = purpose, StartDate = request.StartDate, Notes = Normalize(request.Notes) };
         db.ProductionGroups.Add(group);
         await db.SaveChangesAsync(ct);
         return CreatedAtAction(nameof(GetGroups), new { batchId = batch.Id }, new { group.Id, group.BatchId, group.GroupNumber, group.Name, LivestockType = group.LivestockType.ToString(), Purpose = group.Purpose.ToString(), Status = group.Status.ToString(), group.StartDate, group.Notes });
@@ -434,8 +434,8 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
     private static T? ParseEnum<T>(string? value) where T : struct, Enum =>
         string.IsNullOrWhiteSpace(value) ? null : Enum.TryParse<T>(value, true, out var parsed) && Enum.IsDefined(parsed) ? parsed : throw new ArgumentException($"Invalid {typeof(T).Name}.");
 
-    public sealed record CreateBatchRequest(string BatchNumber, string Name, string LivestockType, DateOnly StartDate, string? Notes);
-    public sealed record CreateGroupRequest(Guid BatchId, string GroupNumber, string Name, string Purpose, DateOnly StartDate, string? Notes);
+    public sealed record CreateBatchRequest(string Name, string LivestockType, DateOnly StartDate, string? Notes);
+    public sealed record CreateGroupRequest(Guid BatchId, string Name, string Purpose, DateOnly StartDate, string? Notes);
     public sealed record AddBatchMembersRequest(List<Guid> LivestockIds, DateOnly JoinedOn, string? Notes);
     public sealed record AddGroupMemberRequest(Guid LivestockId, DateOnly JoinedOn, string? Notes);
     public sealed record TransferGroupMemberRequest(Guid TargetGroupId, DateOnly TransferDate, string? Notes);
