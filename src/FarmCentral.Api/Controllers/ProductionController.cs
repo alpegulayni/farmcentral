@@ -218,6 +218,72 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
         return CreatedAtAction(nameof(GetValuations), new { groupId }, new { valuation.Id, valuation.ProductionGroupId, valuation.ValuationDate, valuation.AverageWeightKg, valuation.ExpectedPricePerKg, valuation.EstimatedMarketValue, valuation.AccumulatedCost, valuation.ProjectedProfit, valuation.Notes });
     }
 
+    [HttpGet("groups/{groupId:guid}/members")]
+    public async Task<IActionResult> GetMembers(Guid groupId, CancellationToken ct)
+    {
+        if (!await db.ProductionGroups.AnyAsync(x => x.Id == groupId, ct)) return NotFound("Production group was not found.");
+        return Ok(await db.ProductionGroupMembers.AsNoTracking().Where(x => x.ProductionGroupId == groupId)
+            .OrderByDescending(x => x.JoinedOn).Select(x => new { x.Id, x.LivestockId,
+                LivestockTag = db.Livestock.Where(a => a.Id == x.LivestockId).Select(a => a.TagNumber).FirstOrDefault(),
+                LivestockName = db.Livestock.Where(a => a.Id == x.LivestockId).Select(a => a.Name).FirstOrDefault(),
+                x.JoinedOn, x.LeftOn, ExitReason = x.ExitReason.HasValue ? x.ExitReason.Value.ToString() : null, x.Notes }).ToListAsync(ct));
+    }
+
+    [HttpGet("groups/{groupId:guid}/stages")]
+    public async Task<IActionResult> GetStages(Guid groupId, CancellationToken ct)
+    {
+        if (!await db.ProductionGroups.AnyAsync(x => x.Id == groupId, ct)) return NotFound("Production group was not found.");
+        return Ok(await db.LivestockProductionStageHistory.AsNoTracking().Where(x => x.ProductionGroupId == groupId)
+            .OrderByDescending(x => x.StartedOn).Select(x => new { x.Id, x.LivestockId, x.ProductionGroupId, Stage = x.Stage.ToString(), x.StartedOn, x.EndedOn, x.Notes }).ToListAsync(ct));
+    }
+
+    [HttpPost("groups/{groupId:guid}/stages")]
+    public async Task<IActionResult> AddStage(Guid groupId, CreateStageRequest request, CancellationToken ct)
+    {
+        if (!await db.ProductionGroups.AnyAsync(x => x.Id == groupId, ct)) return NotFound("Production group was not found.");
+        if (!await db.ProductionGroupMembers.AnyAsync(x => x.ProductionGroupId == groupId && x.LivestockId == request.LivestockId && x.LeftOn == null, ct)) return BadRequest("Livestock must be an active member of this group.");
+        if (!Enum.TryParse<ProductionStage>(request.Stage, true, out var stage) || !Enum.IsDefined(stage)) return BadRequest("Invalid production stage.");
+        var current = await db.LivestockProductionStageHistory.FirstOrDefaultAsync(x => x.LivestockId == request.LivestockId && x.EndedOn == null, ct);
+        if (current is not null) current.EndedOn = request.StartedOn.AddDays(-1);
+        var item = new LivestockProductionStageHistory { LivestockId = request.LivestockId, ProductionGroupId = groupId, Stage = stage, StartedOn = request.StartedOn, Notes = Normalize(request.Notes) };
+        db.LivestockProductionStageHistory.Add(item); await db.SaveChangesAsync(ct);
+        return Ok(new { item.Id, item.LivestockId, item.ProductionGroupId, Stage = item.Stage.ToString(), item.StartedOn, item.EndedOn, item.Notes });
+    }
+
+    [HttpGet("feed/supplier-prices")]
+    public async Task<IActionResult> GetSupplierPrices([FromQuery] Guid? productId, CancellationToken ct)
+    {
+        var query = db.FeedSupplierPrices.AsNoTracking();
+        if (productId.HasValue) query = query.Where(x => x.FeedProductId == productId.Value);
+        return Ok(await query.OrderByDescending(x => x.EffectiveFrom).Select(x => new { x.Id, x.FeedProductId, x.FeedSupplierId,
+            ProductName = db.FeedProducts.Where(p => p.Id == x.FeedProductId).Select(p => p.Name).FirstOrDefault(),
+            SupplierName = db.FeedSuppliers.Where(s => s.Id == x.FeedSupplierId).Select(s => s.Name).FirstOrDefault(),
+            x.PricePerUnit, x.UnitWeightKg, x.EffectiveFrom, x.EffectiveTo, x.Notes }).ToListAsync(ct));
+    }
+
+    [HttpPost("feed/supplier-prices")]
+    public async Task<IActionResult> AddSupplierPrice(CreateSupplierPriceRequest request, CancellationToken ct)
+    {
+        if (!await db.FeedProducts.AnyAsync(x => x.Id == request.FeedProductId, ct) || !await db.FeedSuppliers.AnyAsync(x => x.Id == request.FeedSupplierId, ct)) return NotFound("Feed product or supplier was not found.");
+        if (request.PricePerUnit < 0 || request.UnitWeightKg <= 0) return BadRequest("Price cannot be negative and unit weight must be greater than zero.");
+        var price = new FeedSupplierPrice { FeedProductId = request.FeedProductId, FeedSupplierId = request.FeedSupplierId, PricePerUnit = request.PricePerUnit, UnitWeightKg = request.UnitWeightKg, EffectiveFrom = request.EffectiveFrom, EffectiveTo = request.EffectiveTo, Notes = Normalize(request.Notes) };
+        db.FeedSupplierPrices.Add(price); await db.SaveChangesAsync(ct);
+        return Ok(new { price.Id, price.FeedProductId, price.FeedSupplierId, price.PricePerUnit, price.UnitWeightKg, price.EffectiveFrom, price.EffectiveTo, price.Notes });
+    }
+
+    [HttpPost("feed/stock/adjustments")]
+    public async Task<IActionResult> AdjustStock(StockAdjustmentRequest request, CancellationToken ct)
+    {
+        if (!await db.FeedProducts.AnyAsync(x => x.Id == request.FeedProductId, ct)) return NotFound("Feed product was not found.");
+        if (request.QuantityKg <= 0) return BadRequest("Adjustment quantity must be greater than zero.");
+        if (!Enum.TryParse<FeedStockTransactionType>(request.TransactionType, true, out var type) ||
+            type is not (FeedStockTransactionType.AdjustmentIn or FeedStockTransactionType.AdjustmentOut or FeedStockTransactionType.Damaged or FeedStockTransactionType.Expired or FeedStockTransactionType.Returned)) return BadRequest("Unsupported stock adjustment type.");
+        if (request.FeedPurchaseId.HasValue && !await db.FeedPurchases.AnyAsync(x => x.Id == request.FeedPurchaseId.Value && x.FeedProductId == request.FeedProductId, ct)) return BadRequest("Purchase lot does not match feed product.");
+        var transaction = new FeedStockTransaction { FeedProductId = request.FeedProductId, FeedPurchaseId = request.FeedPurchaseId, ProductionGroupId = request.ProductionGroupId, TransactionType = type, TransactionDate = request.TransactionDate, QuantityKg = request.QuantityKg, UnitCost = request.UnitCost, Reference = Normalize(request.Reference), Reason = Normalize(request.Reason) };
+        db.FeedStockTransactions.Add(transaction); await db.SaveChangesAsync(ct);
+        return Ok(new { transaction.Id, transaction.FeedProductId, transaction.FeedPurchaseId, TransactionType = transaction.TransactionType.ToString(), transaction.TransactionDate, transaction.QuantityKg, transaction.Reason });
+    }
+
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private static T? ParseEnum<T>(string? value) where T : struct, Enum =>
         string.IsNullOrWhiteSpace(value) ? null : Enum.TryParse<T>(value, true, out var parsed) && Enum.IsDefined(parsed) ? parsed : throw new ArgumentException($"Invalid {typeof(T).Name}.");
@@ -232,4 +298,7 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
     public sealed record CreateFeedConsumptionRequest(Guid FeedProductId, Guid FeedPurchaseId, Guid ProductionGroupId, Guid? LivestockId, Guid? StageHistoryId, DateOnly ConsumptionDate, decimal QuantityKg, string? RecordedBy, string? Notes);
     public sealed record CreateGroupExpenseRequest(string Category, string Description, decimal Amount, DateOnly ExpenseDate, string? Reference, string? Notes);
     public sealed record CreateGroupValuationRequest(DateOnly ValuationDate, decimal? AverageWeightKg, decimal? ExpectedPricePerKg, decimal EstimatedMarketValue, decimal AccumulatedCost, string? Notes);
+    public sealed record CreateStageRequest(Guid LivestockId, string Stage, DateOnly StartedOn, string? Notes);
+    public sealed record CreateSupplierPriceRequest(Guid FeedProductId, Guid FeedSupplierId, decimal PricePerUnit, decimal UnitWeightKg, DateOnly EffectiveFrom, DateOnly? EffectiveTo, string? Notes);
+    public sealed record StockAdjustmentRequest(Guid FeedProductId, Guid? FeedPurchaseId, Guid? ProductionGroupId, string TransactionType, DateOnly TransactionDate, decimal QuantityKg, decimal? UnitCost, string? Reference, string? Reason);
 }
