@@ -133,7 +133,9 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
             e.Property(x => x.ProductionStage).HasConversion<string>().HasMaxLength(30);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
             e.Property(x => x.QuantityPurchasedKg).HasPrecision(12, 3);
-            e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            e.Property(x => x.PackageCount).HasPrecision(10, 2);
+            e.Property(x => x.UnitWeightKg).HasPrecision(10, 3);
+            e.Property(x => x.PricePerPackage).HasPrecision(18, 2);
             e.Property(x => x.DiscountAmount).HasPrecision(18, 2);
             e.Property(x => x.DeliveryCost).HasPrecision(18, 2);
             e.Property(x => x.TotalCost).HasPrecision(18, 2);
