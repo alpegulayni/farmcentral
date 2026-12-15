@@ -276,11 +276,25 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
     public async Task<IActionResult> GetMembers(Guid groupId, CancellationToken ct)
     {
         if (!await db.ProductionGroups.AnyAsync(x => x.Id == groupId, ct)) return NotFound("Production group was not found.");
-        return Ok(await db.ProductionGroupMembers.AsNoTracking().Where(x => x.ProductionGroupId == groupId)
-            .OrderByDescending(x => x.JoinedOn).Select(x => new { x.Id, x.LivestockId,
-                LivestockTag = db.Livestock.Where(a => a.Id == x.LivestockId).Select(a => a.TagNumber).FirstOrDefault(),
-                LivestockName = db.Livestock.Where(a => a.Id == x.LivestockId).Select(a => a.Name).FirstOrDefault(),
-                x.JoinedOn, x.LeftOn, ExitReason = x.ExitReason.HasValue ? x.ExitReason.Value.ToString() : null, x.Notes }).ToListAsync(ct));
+        var members =
+            from membership in db.ProductionGroupMembers.AsNoTracking()
+            join animal in db.Livestock.AsNoTracking() on membership.LivestockId equals animal.Id
+            where membership.ProductionGroupId == groupId && membership.LeftOn == null
+            orderby membership.JoinedOn descending
+            select new
+            {
+                membership.Id,
+                membership.LivestockId,
+                TagNumber = animal.TagNumber,
+                Name = animal.Name,
+                Type = animal.Type.ToString(),
+                animal.Breed,
+                animal.Gender,
+                CurrentWeight = animal.CurrentWeight,
+                JoinedOn = membership.JoinedOn
+            };
+
+        return Ok(await members.ToListAsync(ct));
     }
 
     [HttpGet("groups/{groupId:guid}/stages")]
