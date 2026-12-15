@@ -80,7 +80,7 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
             e.ToTable("LivestockBatchMembers"); e.HasKey(x => x.Id);
             e.HasOne<LivestockBatch>().WithMany().HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<LivestockEntity>().WithMany().HasForeignKey(x => x.LivestockId).OnDelete(DeleteBehavior.Restrict);
-            e.HasIndex(x => new { x.BatchId, x.LivestockId }).IsUnique();
+            e.HasIndex(x => new { x.BatchId, x.LivestockId });
             e.HasIndex(x => x.LivestockId);
         });
         modelBuilder.Entity<ProductionGroupMember>(e =>
