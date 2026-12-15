@@ -45,6 +45,7 @@ public sealed class LivestockBatchMember : Entity
 public sealed class ProductionGroupMember : Entity
 {
     public Guid ProductionGroupId { get; set; }
+    public Guid BatchId { get; set; }
     public Guid LivestockId { get; set; }
     public DateOnly JoinedOn { get; set; }
     public DateOnly? LeftOn { get; set; }
