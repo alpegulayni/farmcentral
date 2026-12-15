@@ -754,7 +754,7 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
                 b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
                 b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
                 b.HasKey("Id");
-                b.HasIndex("BatchNumber");
+                b.HasIndex("BatchNumber").IsUnique();
                 b.ToTable("LivestockBatches", (string)null);
             });
 
@@ -773,7 +773,7 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
                 b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
                 b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
                 b.HasKey("Id");
-                b.HasIndex("GroupNumber");
+                b.HasIndex("GroupNumber").IsUnique();
                 b.HasIndex("BatchId", "Status");
                 b.ToTable("ProductionGroups", (string)null);
             });
@@ -806,9 +806,8 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
                 b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
                 b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
                 b.HasKey("Id");
-                b.HasIndex("ProductionGroupId", "LivestockId", "JoinedOn");
-                b.HasIndex("LivestockId");
-                b.HasIndex("LivestockId").IsUnique().HasFilter("[LeftOn] IS NULL");
+                b.HasIndex("ProductionGroupId", "LivestockId", "JoinedOn").IsUnique();
+                b.HasIndex("LivestockId").IsUnique().HasFilter("[LeftOn] IS NULL").HasFilter("[LeftOn] IS NULL");
                 b.ToTable("ProductionGroupMembers", (string)null);
             });
 
@@ -899,7 +898,7 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
                 b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
                 b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
                 b.HasKey("Id");
-                b.HasIndex("PurchaseReference");
+                b.HasIndex("PurchaseReference").IsUnique();
                 b.HasIndex("FeedProductId", "PurchaseDate");
                 b.HasIndex("ProductionGroupId");
                 b.ToTable("FeedPurchases", (string)null);
