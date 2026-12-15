@@ -740,6 +740,337 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
+
+            modelBuilder.Entity("FarmCentral.Domain.Entities.LivestockBatch", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<string>("BatchNumber").IsRequired().HasColumnType("nvarchar(50)");
+                b.Property<string>("Name").IsRequired().HasColumnType("nvarchar(150)");
+                b.Property<string>("LivestockType").IsRequired().HasColumnType("nvarchar(30)");
+                b.Property<DateOnly>("StartDate").HasColumnType("date");
+                b.Property<DateOnly?>("EndDate").HasColumnType("date");
+                b.Property<string>("Status").IsRequired().HasColumnType("nvarchar(30)");
+                b.Property<string?>("Notes").HasColumnType("nvarchar(max)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("BatchNumber");
+                b.ToTable("LivestockBatches", (string)null);
+            });
+
+            modelBuilder.Entity("FarmCentral.Domain.Entities.ProductionGroup", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<Guid>("BatchId").HasColumnType("uniqueidentifier");
+                b.Property<string>("GroupNumber").IsRequired().HasColumnType("nvarchar(50)");
+                b.Property<string>("Name").IsRequired().HasColumnType("nvarchar(150)");
+                b.Property<string>("LivestockType").IsRequired().HasColumnType("nvarchar(30)");
+                b.Property<string>("Purpose").IsRequired().HasColumnType("nvarchar(30)");
+                b.Property<string>("Status").IsRequired().HasColumnType("nvarchar(30)");
+                b.Property<DateOnly>("StartDate").HasColumnType("date");
+                b.Property<DateOnly?>("EndDate").HasColumnType("date");
+                b.Property<string?>("Notes").HasColumnType("nvarchar(max)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("GroupNumber");
+                b.HasIndex("BatchId", "Status");
+                b.ToTable("ProductionGroups", (string)null);
+            });
+
+            modelBuilder.Entity("FarmCentral.Domain.Entities.LivestockBatchMember", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<Guid>("BatchId").HasColumnType("uniqueidentifier");
+                b.Property<Guid>("LivestockId").HasColumnType("uniqueidentifier");
+                b.Property<DateOnly>("JoinedOn").HasColumnType("date");
+                b.Property<DateOnly?>("RemovedOn").HasColumnType("date");
+                b.Property<string?>("Notes").HasColumnType("nvarchar(max)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("BatchId", "LivestockId");
+                b.HasIndex("LivestockId");
+                b.ToTable("LivestockBatchMembers", (string)null);
+            });
+
+            modelBuilder.Entity("FarmCentral.Domain.Entities.ProductionGroupMember", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<Guid>("ProductionGroupId").HasColumnType("uniqueidentifier");
+                b.Property<Guid>("LivestockId").HasColumnType("uniqueidentifier");
+                b.Property<DateOnly>("JoinedOn").HasColumnType("date");
+                b.Property<DateOnly?>("LeftOn").HasColumnType("date");
+                b.Property<string?>("ExitReason").HasColumnType("nvarchar(30)");
+                b.Property<string?>("Notes").HasColumnType("nvarchar(max)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("ProductionGroupId", "LivestockId", "JoinedOn");
+                b.HasIndex("LivestockId");
+                b.HasIndex("LivestockId").IsUnique().HasFilter("[LeftOn] IS NULL");
+                b.ToTable("ProductionGroupMembers", (string)null);
+            });
+
+            modelBuilder.Entity("FarmCentral.Domain.Entities.LivestockProductionStageHistory", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<Guid>("LivestockId").HasColumnType("uniqueidentifier");
+                b.Property<Guid>("ProductionGroupId").HasColumnType("uniqueidentifier");
+                b.Property<string>("Stage").IsRequired().HasColumnType("nvarchar(30)");
+                b.Property<DateOnly>("StartedOn").HasColumnType("date");
+                b.Property<DateOnly?>("EndedOn").HasColumnType("date");
+                b.Property<string?>("Notes").HasColumnType("nvarchar(max)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("LivestockId", "StartedOn");
+                b.ToTable("LivestockProductionStageHistory", (string)null);
+            });
+
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedProduct", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<string>("Name").IsRequired().HasColumnType("nvarchar(150)");
+                b.Property<string?>("Brand").HasColumnType("nvarchar(100)");
+                b.Property<string?>("Description").HasColumnType("nvarchar(max)");
+                b.Property<decimal>("DefaultUnitWeightKg").HasColumnType("decimal(10,3)");
+                b.Property<bool>("IsActive").HasColumnType("bit");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("Name", "Brand");
+                b.ToTable("FeedProducts", (string)null);
+            });
+
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedSupplier", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<string>("Name").IsRequired().HasColumnType("nvarchar(150)");
+                b.Property<string?>("ContactPerson").HasColumnType("nvarchar(150)");
+                b.Property<string?>("PhoneNumber").HasColumnType("nvarchar(50)");
+                b.Property<string?>("Email").HasColumnType("nvarchar(150)");
+                b.Property<string?>("Address").HasColumnType("nvarchar(max)");
+                b.Property<bool>("IsActive").HasColumnType("bit");
+                b.Property<string?>("Notes").HasColumnType("nvarchar(max)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.ToTable("FeedSuppliers", (string)null);
+            });
+
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedSupplierPrice", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<Guid>("FeedProductId").HasColumnType("uniqueidentifier");
+                b.Property<Guid>("FeedSupplierId").HasColumnType("uniqueidentifier");
+                b.Property<decimal>("PricePerUnit").HasColumnType("decimal(18,2)");
+                b.Property<decimal>("UnitWeightKg").HasColumnType("decimal(10,3)");
+                b.Property<DateOnly>("EffectiveFrom").HasColumnType("date");
+                b.Property<DateOnly?>("EffectiveTo").HasColumnType("date");
+                b.Property<string?>("Notes").HasColumnType("nvarchar(max)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("FeedProductId", "FeedSupplierId", "EffectiveFrom");
+                b.ToTable("FeedSupplierPrices", (string)null);
+            });
+
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedPurchase", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<Guid>("FeedProductId").HasColumnType("uniqueidentifier");
+                b.Property<Guid>("FeedSupplierId").HasColumnType("uniqueidentifier");
+                b.Property<Guid?>("BatchId").HasColumnType("uniqueidentifier");
+                b.Property<Guid?>("ProductionGroupId").HasColumnType("uniqueidentifier");
+                b.Property<string?>("ProductionStage").HasColumnType("nvarchar(30)");
+                b.Property<string>("PurchaseReference").IsRequired().HasColumnType("nvarchar(80)");
+                b.Property<DateOnly>("PurchaseDate").HasColumnType("date");
+                b.Property<decimal>("QuantityPurchasedKg").HasColumnType("decimal(12,3)");
+                b.Property<decimal>("UnitPrice").HasColumnType("decimal(18,2)");
+                b.Property<decimal>("DiscountAmount").HasColumnType("decimal(18,2)");
+                b.Property<decimal>("DeliveryCost").HasColumnType("decimal(18,2)");
+                b.Property<decimal>("TotalCost").HasColumnType("decimal(18,2)");
+                b.Property<DateOnly?>("FirstConsumedOn").HasColumnType("date");
+                b.Property<DateOnly?>("LastConsumedOn").HasColumnType("date");
+                b.Property<DateOnly?>("DepletedOn").HasColumnType("date");
+                b.Property<string>("Status").IsRequired().HasColumnType("nvarchar(30)");
+                b.Property<string?>("Notes").HasColumnType("nvarchar(max)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("PurchaseReference");
+                b.HasIndex("FeedProductId", "PurchaseDate");
+                b.HasIndex("ProductionGroupId");
+                b.ToTable("FeedPurchases", (string)null);
+            });
+
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedStockTransaction", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<Guid>("FeedProductId").HasColumnType("uniqueidentifier");
+                b.Property<Guid?>("FeedPurchaseId").HasColumnType("uniqueidentifier");
+                b.Property<Guid?>("ProductionGroupId").HasColumnType("uniqueidentifier");
+                b.Property<string>("TransactionType").IsRequired().HasColumnType("nvarchar(30)");
+                b.Property<DateOnly>("TransactionDate").HasColumnType("date");
+                b.Property<decimal>("QuantityKg").HasColumnType("decimal(12,3)");
+                b.Property<decimal?>("UnitCost").HasColumnType("decimal(18,2)");
+                b.Property<string?>("Reference").HasColumnType("nvarchar(max)");
+                b.Property<string?>("Reason").HasColumnType("nvarchar(max)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("FeedProductId", "TransactionDate");
+                b.ToTable("FeedStockTransactions", (string)null);
+            });
+
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedConsumptionRecord", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<Guid>("FeedProductId").HasColumnType("uniqueidentifier");
+                b.Property<Guid>("FeedPurchaseId").HasColumnType("uniqueidentifier");
+                b.Property<Guid>("ProductionGroupId").HasColumnType("uniqueidentifier");
+                b.Property<Guid?>("LivestockId").HasColumnType("uniqueidentifier");
+                b.Property<Guid?>("StageHistoryId").HasColumnType("uniqueidentifier");
+                b.Property<DateOnly>("ConsumptionDate").HasColumnType("date");
+                b.Property<decimal>("QuantityKg").HasColumnType("decimal(12,3)");
+                b.Property<string?>("RecordedBy").HasColumnType("nvarchar(150)");
+                b.Property<string?>("Notes").HasColumnType("nvarchar(max)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("ProductionGroupId", "ConsumptionDate");
+                b.HasIndex("FeedPurchaseId", "ConsumptionDate");
+                b.ToTable("FeedConsumptionRecords", (string)null);
+            });
+
+            modelBuilder.Entity("FarmCentral.Domain.Entities.ProductionGroupExpense", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<Guid>("ProductionGroupId").HasColumnType("uniqueidentifier");
+                b.Property<string>("Category").IsRequired().HasColumnType("nvarchar(30)");
+                b.Property<string>("Description").IsRequired().HasColumnType("nvarchar(250)");
+                b.Property<decimal>("Amount").HasColumnType("decimal(18,2)");
+                b.Property<DateOnly>("ExpenseDate").HasColumnType("date");
+                b.Property<string?>("Reference").HasColumnType("nvarchar(max)");
+                b.Property<string?>("Notes").HasColumnType("nvarchar(max)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("ProductionGroupId", "ExpenseDate");
+                b.ToTable("ProductionGroupExpenses", (string)null);
+            });
+
+            modelBuilder.Entity("FarmCentral.Domain.Entities.ProductionGroupValuation", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<Guid>("ProductionGroupId").HasColumnType("uniqueidentifier");
+                b.Property<DateOnly>("ValuationDate").HasColumnType("date");
+                b.Property<decimal?>("AverageWeightKg").HasColumnType("decimal(10,2)");
+                b.Property<decimal?>("ExpectedPricePerKg").HasColumnType("decimal(18,2)");
+                b.Property<decimal>("EstimatedMarketValue").HasColumnType("decimal(18,2)");
+                b.Property<decimal>("AccumulatedCost").HasColumnType("decimal(18,2)");
+                b.Property<decimal?>("ProjectedProfit").HasColumnType("decimal(18,2)");
+                b.Property<string?>("Notes").HasColumnType("nvarchar(max)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("ProductionGroupId", "ValuationDate");
+                b.ToTable("ProductionGroupValuations", (string)null);
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.ProductionGroup", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.LivestockBatch", null).WithMany().HasForeignKey("BatchId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.LivestockBatchMember", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.LivestockBatch", null).WithMany().HasForeignKey("BatchId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.LivestockBatchMember", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.Livestock", null).WithMany().HasForeignKey("LivestockId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.ProductionGroupMember", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.ProductionGroup", null).WithMany().HasForeignKey("ProductionGroupId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.ProductionGroupMember", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.Livestock", null).WithMany().HasForeignKey("LivestockId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.LivestockProductionStageHistory", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.Livestock", null).WithMany().HasForeignKey("LivestockId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.LivestockProductionStageHistory", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.ProductionGroup", null).WithMany().HasForeignKey("ProductionGroupId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedSupplierPrice", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.FeedProduct", null).WithMany().HasForeignKey("FeedProductId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedSupplierPrice", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.FeedSupplier", null).WithMany().HasForeignKey("FeedSupplierId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedPurchase", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.FeedProduct", null).WithMany().HasForeignKey("FeedProductId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedPurchase", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.FeedSupplier", null).WithMany().HasForeignKey("FeedSupplierId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedPurchase", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.LivestockBatch", null).WithMany().HasForeignKey("BatchId").OnDelete(DeleteBehavior.Restrict);
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedPurchase", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.ProductionGroup", null).WithMany().HasForeignKey("ProductionGroupId").OnDelete(DeleteBehavior.Restrict);
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedStockTransaction", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.FeedProduct", null).WithMany().HasForeignKey("FeedProductId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedStockTransaction", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.FeedPurchase", null).WithMany().HasForeignKey("FeedPurchaseId").OnDelete(DeleteBehavior.Restrict);
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedStockTransaction", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.ProductionGroup", null).WithMany().HasForeignKey("ProductionGroupId").OnDelete(DeleteBehavior.Restrict);
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedConsumptionRecord", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.FeedProduct", null).WithMany().HasForeignKey("FeedProductId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedConsumptionRecord", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.FeedPurchase", null).WithMany().HasForeignKey("FeedPurchaseId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedConsumptionRecord", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.ProductionGroup", null).WithMany().HasForeignKey("ProductionGroupId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedConsumptionRecord", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.Livestock", null).WithMany().HasForeignKey("LivestockId").OnDelete(DeleteBehavior.Restrict);
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FeedConsumptionRecord", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.LivestockProductionStageHistory", null).WithMany().HasForeignKey("StageHistoryId").OnDelete(DeleteBehavior.Restrict);
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.ProductionGroupExpense", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.ProductionGroup", null).WithMany().HasForeignKey("ProductionGroupId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.ProductionGroupValuation", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.ProductionGroup", null).WithMany().HasForeignKey("ProductionGroupId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
+            });
+
 #pragma warning restore 612, 618
         }
     }
