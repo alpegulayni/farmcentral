@@ -73,8 +73,8 @@ public partial class AddProductionGroupsAndFeedInventory : Migration
                 CONSTRAINT FK_ProductionGroupMembers_ProductionGroups_ProductionGroupId FOREIGN KEY (ProductionGroupId) REFERENCES ProductionGroups(Id),
                 CONSTRAINT FK_ProductionGroupMembers_Livestock_LivestockId FOREIGN KEY (LivestockId) REFERENCES Livestock(Id)
             );
-            CREATE UNIQUE INDEX IX_ProductionGroupMembers_Group_Animal_Joined ON ProductionGroupMembers(ProductionGroupId, LivestockId, JoinedOn);
-            CREATE UNIQUE INDEX IX_ProductionGroupMembers_OneActiveGroupPerAnimal ON ProductionGroupMembers(LivestockId) WHERE LeftOn IS NULL;
+            CREATE UNIQUE INDEX IX_ProductionGroupMembers_ProductionGroupId_LivestockId_JoinedOn ON ProductionGroupMembers(ProductionGroupId, LivestockId, JoinedOn);
+            CREATE UNIQUE INDEX IX_ProductionGroupMembers_LivestockId ON ProductionGroupMembers(LivestockId) WHERE LeftOn IS NULL;
 
             CREATE TABLE LivestockProductionStageHistory (
                 Id uniqueidentifier NOT NULL PRIMARY KEY,
@@ -130,7 +130,7 @@ public partial class AddProductionGroupsAndFeedInventory : Migration
                 CONSTRAINT FK_FeedSupplierPrices_FeedProducts_FeedProductId FOREIGN KEY (FeedProductId) REFERENCES FeedProducts(Id),
                 CONSTRAINT FK_FeedSupplierPrices_FeedSuppliers_FeedSupplierId FOREIGN KEY (FeedSupplierId) REFERENCES FeedSuppliers(Id)
             );
-            CREATE INDEX IX_FeedSupplierPrices_Product_Supplier_EffectiveFrom ON FeedSupplierPrices(FeedProductId, FeedSupplierId, EffectiveFrom);
+            CREATE INDEX IX_FeedSupplierPrices_FeedProductId_FeedSupplierId_EffectiveFrom ON FeedSupplierPrices(FeedProductId, FeedSupplierId, EffectiveFrom);
 
             CREATE TABLE FeedPurchases (
                 Id uniqueidentifier NOT NULL PRIMARY KEY,
@@ -179,7 +179,7 @@ public partial class AddProductionGroupsAndFeedInventory : Migration
                 CONSTRAINT FK_FeedStockTransactions_FeedPurchases_PurchaseId FOREIGN KEY (FeedPurchaseId) REFERENCES FeedPurchases(Id),
                 CONSTRAINT FK_FeedStockTransactions_ProductionGroups_GroupId FOREIGN KEY (ProductionGroupId) REFERENCES ProductionGroups(Id)
             );
-            CREATE INDEX IX_FeedStockTransactions_Product_TransactionDate ON FeedStockTransactions(FeedProductId, TransactionDate);
+            CREATE INDEX IX_FeedStockTransactions_FeedProductId_TransactionDate ON FeedStockTransactions(FeedProductId, TransactionDate);
 
             CREATE TABLE FeedConsumptionRecords (
                 Id uniqueidentifier NOT NULL PRIMARY KEY,
@@ -200,8 +200,8 @@ public partial class AddProductionGroupsAndFeedInventory : Migration
                 CONSTRAINT FK_FeedConsumptionRecords_Livestock_LivestockId FOREIGN KEY (LivestockId) REFERENCES Livestock(Id),
                 CONSTRAINT FK_FeedConsumptionRecords_StageHistory_StageHistoryId FOREIGN KEY (StageHistoryId) REFERENCES LivestockProductionStageHistory(Id)
             );
-            CREATE INDEX IX_FeedConsumptionRecords_Group_ConsumptionDate ON FeedConsumptionRecords(ProductionGroupId, ConsumptionDate);
-            CREATE INDEX IX_FeedConsumptionRecords_Purchase_ConsumptionDate ON FeedConsumptionRecords(FeedPurchaseId, ConsumptionDate);
+            CREATE INDEX IX_FeedConsumptionRecords_ProductionGroupId_ConsumptionDate ON FeedConsumptionRecords(ProductionGroupId, ConsumptionDate);
+            CREATE INDEX IX_FeedConsumptionRecords_FeedPurchaseId_ConsumptionDate ON FeedConsumptionRecords(FeedPurchaseId, ConsumptionDate);
 
             CREATE TABLE ProductionGroupExpenses (
                 Id uniqueidentifier NOT NULL PRIMARY KEY,
@@ -216,7 +216,7 @@ public partial class AddProductionGroupsAndFeedInventory : Migration
                 UpdatedAt datetimeoffset NULL,
                 CONSTRAINT FK_ProductionGroupExpenses_ProductionGroups_GroupId FOREIGN KEY (ProductionGroupId) REFERENCES ProductionGroups(Id)
             );
-            CREATE INDEX IX_ProductionGroupExpenses_Group_ExpenseDate ON ProductionGroupExpenses(ProductionGroupId, ExpenseDate);
+            CREATE INDEX IX_ProductionGroupExpenses_ProductionGroupId_ExpenseDate ON ProductionGroupExpenses(ProductionGroupId, ExpenseDate);
 
             CREATE TABLE ProductionGroupValuations (
                 Id uniqueidentifier NOT NULL PRIMARY KEY,
@@ -232,7 +232,7 @@ public partial class AddProductionGroupsAndFeedInventory : Migration
                 UpdatedAt datetimeoffset NULL,
                 CONSTRAINT FK_ProductionGroupValuations_ProductionGroups_GroupId FOREIGN KEY (ProductionGroupId) REFERENCES ProductionGroups(Id)
             );
-            CREATE INDEX IX_ProductionGroupValuations_Group_ValuationDate ON ProductionGroupValuations(ProductionGroupId, ValuationDate);
+            CREATE INDEX IX_ProductionGroupValuations_ProductionGroupId_ValuationDate ON ProductionGroupValuations(ProductionGroupId, ValuationDate);
             """);
     }
 
