@@ -9,6 +9,60 @@ namespace FarmCentral.Api.Controllers;
 [Route("api/v1/production")]
 public sealed class ProductionController(IFarmCentralDbContext db) : ControllerBase
 {
+[HttpDelete("batches/{id:guid}")]
+    public async Task<IActionResult> ArchiveBatch(Guid id, CancellationToken ct)
+    {
+        var batch = await db.LivestockBatches.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (batch is null) return NotFound();
+
+        if (await db.ProductionGroups.AnyAsync(x => x.BatchId == id && x.Status == ProductionGroupStatus.Active, ct))
+            return Conflict("Archive or remove all active production groups before removing this batch.");
+
+        batch.Status = LivestockBatchStatus.Archived;
+        batch.EndDate ??= DateOnly.FromDateTime(DateTime.UtcNow);
+        var members = await db.LivestockBatchMembers
+            .Where(x => x.BatchId == id && x.RemovedOn == null).ToListAsync(ct);
+        foreach (var member in members)
+            member.RemovedOn = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+[HttpDelete("groups/{id:guid}")]
+    public async Task<IActionResult> ArchiveGroup(Guid id, CancellationToken ct)
+    {
+        var group = await db.ProductionGroups.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (group is null) return NotFound();
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        group.Status = ProductionGroupStatus.Archived;
+        group.EndDate ??= today;
+        var members = await db.ProductionGroupMembers
+            .Where(x => x.ProductionGroupId == id && x.LeftOn == null).ToListAsync(ct);
+        foreach (var member in members)
+        {
+            member.LeftOn = today;
+            member.ExitReason = GroupMemberExitReason.Removed;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+[HttpDelete("groups/{id:guid}/members/{livestockId:guid}")]
+    public async Task<IActionResult> RemoveGroupMember(Guid id, Guid livestockId, CancellationToken ct)
+    {
+        var member = await db.ProductionGroupMembers.FirstOrDefaultAsync(
+            x => x.ProductionGroupId == id && x.LivestockId == livestockId && x.LeftOn == null, ct);
+        if (member is null) return NotFound("Active group membership was not found.");
+
+        member.LeftOn = DateOnly.FromDateTime(DateTime.UtcNow);
+        member.ExitReason = GroupMemberExitReason.Removed;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     [HttpGet("batches")]
     public async Task<IActionResult> GetBatches(CancellationToken ct)
     {
