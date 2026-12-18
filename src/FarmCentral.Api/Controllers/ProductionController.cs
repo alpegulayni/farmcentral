@@ -312,7 +312,7 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
         if (purchase.FeedProductId != request.FeedProductId) return BadRequest("Feed product does not match the selected purchase lot.");
         if (!await db.ProductionGroups.AnyAsync(x => x.Id == request.ProductionGroupId, ct)) return NotFound("Production group was not found.");
         var onHand = await db.FeedStockTransactions.Where(x => x.FeedPurchaseId == purchase.Id)
-            .SumAsync(x => (decimal?)((x.TransactionType == FeedStockTransactionType.Purchase || x.TransactionType == FeedStockTransactionType.AdjustmentIn || x.TransactionType == FeedStockTransactionType.Returned || x.TransactionType == FeedStockTransactionType.TransferIn) ? x.QuantityKg : -x.QuantityKg), ct) ?? 0m;
+            .SumAsync(x => (decimal?)(x.TransactionType == FeedStockTransactionType.Purchase ? purchase.PackageCount * purchase.UnitWeightKg : (x.TransactionType == FeedStockTransactionType.AdjustmentIn || x.TransactionType == FeedStockTransactionType.Returned || x.TransactionType == FeedStockTransactionType.TransferIn) ? x.QuantityKg : -x.QuantityKg), ct) ?? 0m;
         if (request.QuantityKg > onHand) return BadRequest($"Insufficient stock in this purchase lot. Available: {onHand:0.###} kg.");
         var record = new FeedConsumptionRecord { FeedProductId = request.FeedProductId, FeedPurchaseId = purchase.Id, ProductionGroupId = request.ProductionGroupId, LivestockId = request.LivestockId, StageHistoryId = request.StageHistoryId, ConsumptionDate = request.ConsumptionDate, QuantityKg = request.QuantityKg, RecordedBy = Normalize(request.RecordedBy), Notes = Normalize(request.Notes) };
         db.FeedConsumptionRecords.Add(record);
