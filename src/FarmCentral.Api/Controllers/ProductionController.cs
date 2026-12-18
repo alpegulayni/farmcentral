@@ -257,7 +257,7 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
             x.BatchId, x.ProductionGroupId, ProductionStage = x.ProductionStage.HasValue ? x.ProductionStage.Value.ToString() : null,
             x.PurchaseReference, x.PurchaseDate, x.QuantityPurchasedKg, x.PackageCount, x.UnitWeightKg, x.PricePerPackage, x.DiscountAmount, x.DeliveryCost, x.TotalCost,
             x.FirstConsumedOn, x.LastConsumedOn, x.DepletedOn, Status = x.Status.ToString(), x.Notes,
-            RemainingKg = db.FeedStockTransactions.Where(t => t.FeedPurchaseId == x.Id).Sum(t => (decimal?)((t.TransactionType == FeedStockTransactionType.Purchase || t.TransactionType == FeedStockTransactionType.AdjustmentIn || t.TransactionType == FeedStockTransactionType.Returned || t.TransactionType == FeedStockTransactionType.TransferIn) ? t.QuantityKg : -t.QuantityKg)) ?? 0m
+            RemainingKg = db.FeedStockTransactions.Where(t => t.FeedPurchaseId == x.Id).Sum(t => (decimal?)(t.TransactionType == FeedStockTransactionType.Purchase ? x.PackageCount * x.UnitWeightKg : (t.TransactionType == FeedStockTransactionType.AdjustmentIn || t.TransactionType == FeedStockTransactionType.Returned || t.TransactionType == FeedStockTransactionType.TransferIn) ? t.QuantityKg : -t.QuantityKg)) ?? 0m
         }).ToListAsync(ct);
         return Ok(rows);
     }
@@ -287,7 +287,7 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
         var rows = await db.FeedProducts.AsNoTracking().Select(p => new {
             p.Id, p.Name, p.Brand,
             QuantityOnHandKg = db.FeedStockTransactions.Where(t => t.FeedProductId == p.Id)
-                .Sum(t => (decimal?)((t.TransactionType == FeedStockTransactionType.Purchase || t.TransactionType == FeedStockTransactionType.AdjustmentIn || t.TransactionType == FeedStockTransactionType.Returned || t.TransactionType == FeedStockTransactionType.TransferIn) ? t.QuantityKg : -t.QuantityKg)) ?? 0m
+                .Sum(t => (decimal?)(t.TransactionType == FeedStockTransactionType.Purchase ? (db.FeedPurchases.Where(fp => fp.Id == t.FeedPurchaseId).Select(fp => (decimal?)(fp.PackageCount * fp.UnitWeightKg)).FirstOrDefault() ?? t.QuantityKg) : (t.TransactionType == FeedStockTransactionType.AdjustmentIn || t.TransactionType == FeedStockTransactionType.Returned || t.TransactionType == FeedStockTransactionType.TransferIn) ? t.QuantityKg : -t.QuantityKg)) ?? 0m
         }).OrderBy(x => x.Name).ToListAsync(ct);
         return Ok(rows);
     }
