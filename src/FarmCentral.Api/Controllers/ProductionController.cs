@@ -257,7 +257,7 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
             x.BatchId, x.ProductionGroupId, ProductionStage = x.ProductionStage.HasValue ? x.ProductionStage.Value.ToString() : null,
             x.PurchaseReference, x.PurchaseDate, x.QuantityPurchasedKg, x.PackageCount, x.UnitWeightKg, x.PricePerPackage, x.DiscountAmount, x.DeliveryCost, x.TotalCost,
             x.FirstConsumedOn, x.LastConsumedOn, x.DepletedOn, Status = x.Status.ToString(), x.Notes,
-            RemainingKg = db.FeedStockTransactions.Where(t => t.FeedPurchaseId == x.Id).Sum(t => (decimal?)((t.TransactionType == FeedStockTransactionType.Purchase || t.TransactionType == FeedStockTransactionType.AdjustmentIn || t.TransactionType == FeedStockTransactionType.Returned || t.TransactionType == FeedStockTransactionType.TransferIn) ? t.QuantityKg : -t.QuantityKg)) ?? 0m
+            RemainingKg = db.FeedStockTransactions.Where(t => t.FeedPurchaseId == x.Id).Sum(t => (decimal?)(t.TransactionType == FeedStockTransactionType.Purchase ? x.PackageCount * x.UnitWeightKg : (t.TransactionType == FeedStockTransactionType.AdjustmentIn || t.TransactionType == FeedStockTransactionType.Returned || t.TransactionType == FeedStockTransactionType.TransferIn) ? t.QuantityKg : -t.QuantityKg)) ?? 0m
         }).ToListAsync(ct);
         return Ok(rows);
     }
@@ -267,15 +267,16 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
     {
         if (!await db.FeedProducts.AnyAsync(x => x.Id == request.FeedProductId && x.IsActive, ct)) return NotFound("Active feed product was not found.");
         if (!await db.FeedSuppliers.AnyAsync(x => x.Id == request.FeedSupplierId && x.IsActive, ct)) return NotFound("Active supplier was not found.");
-        if (request.QuantityPurchasedKg <= 0 || request.PackageCount <= 0 || request.UnitWeightKg <= 0 || request.PricePerPackage < 0 || request.DiscountAmount < 0 || request.DeliveryCost < 0) return BadRequest("Purchase quantities must be positive and costs cannot be negative.");
+        if (request.PackageCount <= 0 || request.UnitWeightKg <= 0 || request.PricePerPackage < 0 || request.DiscountAmount < 0 || request.DeliveryCost < 0) return BadRequest("Package count and unit weight must be positive, and costs cannot be negative.");
         if (string.IsNullOrWhiteSpace(request.PurchaseReference)) return BadRequest("Purchase reference is required.");
         if (await db.FeedPurchases.AnyAsync(x => x.PurchaseReference == request.PurchaseReference.Trim(), ct)) return Conflict("Purchase reference already exists.");
         if (request.ProductionGroupId.HasValue && !await db.ProductionGroups.AnyAsync(x => x.Id == request.ProductionGroupId, ct)) return NotFound("Production group was not found.");
+        var totalQuantityKg = request.PackageCount * request.UnitWeightKg;
         var total = request.PackageCount * request.PricePerPackage - request.DiscountAmount + request.DeliveryCost;
         if (total < 0) return BadRequest("Discount cannot exceed the package cost.");
-        var purchase = new FeedPurchase { FeedProductId = request.FeedProductId, FeedSupplierId = request.FeedSupplierId, BatchId = request.BatchId, ProductionGroupId = request.ProductionGroupId, ProductionStage = ParseEnum<ProductionStage>(request.ProductionStage), PurchaseReference = request.PurchaseReference.Trim(), PurchaseDate = request.PurchaseDate, QuantityPurchasedKg = request.QuantityPurchasedKg, PackageCount = request.PackageCount, UnitWeightKg = request.UnitWeightKg, PricePerPackage = request.PricePerPackage, DiscountAmount = request.DiscountAmount, DeliveryCost = request.DeliveryCost, TotalCost = total, Notes = Normalize(request.Notes) };
+        var purchase = new FeedPurchase { FeedProductId = request.FeedProductId, FeedSupplierId = request.FeedSupplierId, BatchId = request.BatchId, ProductionGroupId = request.ProductionGroupId, ProductionStage = ParseEnum<ProductionStage>(request.ProductionStage), PurchaseReference = request.PurchaseReference.Trim(), PurchaseDate = request.PurchaseDate, QuantityPurchasedKg = totalQuantityKg, PackageCount = request.PackageCount, UnitWeightKg = request.UnitWeightKg, PricePerPackage = request.PricePerPackage, DiscountAmount = request.DiscountAmount, DeliveryCost = request.DeliveryCost, TotalCost = total, Notes = Normalize(request.Notes) };
         db.FeedPurchases.Add(purchase);
-        db.FeedStockTransactions.Add(new FeedStockTransaction { FeedProductId = purchase.FeedProductId, FeedPurchaseId = purchase.Id, ProductionGroupId = purchase.ProductionGroupId, TransactionType = FeedStockTransactionType.Purchase, TransactionDate = purchase.PurchaseDate, QuantityKg = purchase.QuantityPurchasedKg, UnitCost = purchase.QuantityPurchasedKg == 0 ? 0 : total / purchase.QuantityPurchasedKg, Reference = purchase.PurchaseReference, Reason = "Purchase received" });
+        db.FeedStockTransactions.Add(new FeedStockTransaction { FeedProductId = purchase.FeedProductId, FeedPurchaseId = purchase.Id, ProductionGroupId = purchase.ProductionGroupId, TransactionType = FeedStockTransactionType.Purchase, TransactionDate = purchase.PurchaseDate, QuantityKg = totalQuantityKg, UnitCost = totalQuantityKg == 0 ? 0 : total / totalQuantityKg, Reference = purchase.PurchaseReference, Reason = "Purchase received" });
         await db.SaveChangesAsync(ct);
         return CreatedAtAction(nameof(GetPurchases), new { id = purchase.Id }, new { purchase.Id, purchase.PurchaseReference, purchase.TotalCost, purchase.QuantityPurchasedKg, Status = purchase.Status.ToString() });
     }
@@ -286,7 +287,7 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
         var rows = await db.FeedProducts.AsNoTracking().Select(p => new {
             p.Id, p.Name, p.Brand,
             QuantityOnHandKg = db.FeedStockTransactions.Where(t => t.FeedProductId == p.Id)
-                .Sum(t => (decimal?)((t.TransactionType == FeedStockTransactionType.Purchase || t.TransactionType == FeedStockTransactionType.AdjustmentIn || t.TransactionType == FeedStockTransactionType.Returned || t.TransactionType == FeedStockTransactionType.TransferIn) ? t.QuantityKg : -t.QuantityKg)) ?? 0m
+                .Sum(t => (decimal?)(t.TransactionType == FeedStockTransactionType.Purchase ? (db.FeedPurchases.Where(fp => fp.Id == t.FeedPurchaseId).Select(fp => (decimal?)(fp.PackageCount * fp.UnitWeightKg)).FirstOrDefault() ?? t.QuantityKg) : (t.TransactionType == FeedStockTransactionType.AdjustmentIn || t.TransactionType == FeedStockTransactionType.Returned || t.TransactionType == FeedStockTransactionType.TransferIn) ? t.QuantityKg : -t.QuantityKg)) ?? 0m
         }).OrderBy(x => x.Name).ToListAsync(ct);
         return Ok(rows);
     }
@@ -311,7 +312,7 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
         if (purchase.FeedProductId != request.FeedProductId) return BadRequest("Feed product does not match the selected purchase lot.");
         if (!await db.ProductionGroups.AnyAsync(x => x.Id == request.ProductionGroupId, ct)) return NotFound("Production group was not found.");
         var onHand = await db.FeedStockTransactions.Where(x => x.FeedPurchaseId == purchase.Id)
-            .SumAsync(x => (decimal?)((x.TransactionType == FeedStockTransactionType.Purchase || x.TransactionType == FeedStockTransactionType.AdjustmentIn || x.TransactionType == FeedStockTransactionType.Returned || x.TransactionType == FeedStockTransactionType.TransferIn) ? x.QuantityKg : -x.QuantityKg), ct) ?? 0m;
+            .SumAsync(x => (decimal?)(x.TransactionType == FeedStockTransactionType.Purchase ? purchase.PackageCount * purchase.UnitWeightKg : (x.TransactionType == FeedStockTransactionType.AdjustmentIn || x.TransactionType == FeedStockTransactionType.Returned || x.TransactionType == FeedStockTransactionType.TransferIn) ? x.QuantityKg : -x.QuantityKg), ct) ?? 0m;
         if (request.QuantityKg > onHand) return BadRequest($"Insufficient stock in this purchase lot. Available: {onHand:0.###} kg.");
         var record = new FeedConsumptionRecord { FeedProductId = request.FeedProductId, FeedPurchaseId = purchase.Id, ProductionGroupId = request.ProductionGroupId, LivestockId = request.LivestockId, StageHistoryId = request.StageHistoryId, ConsumptionDate = request.ConsumptionDate, QuantityKg = request.QuantityKg, RecordedBy = Normalize(request.RecordedBy), Notes = Normalize(request.Notes) };
         db.FeedConsumptionRecords.Add(record);
