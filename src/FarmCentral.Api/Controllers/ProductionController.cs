@@ -251,15 +251,47 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
     [HttpGet("feed/purchases")]
     public async Task<IActionResult> GetPurchases(CancellationToken ct)
     {
-        var rows = await db.FeedPurchases.AsNoTracking().OrderByDescending(x => x.PurchaseDate).Select(x => new {
-            x.Id, x.FeedProductId, ProductName = db.FeedProducts.Where(p => p.Id == x.FeedProductId).Select(p => p.Name).FirstOrDefault(),
-            x.FeedSupplierId, SupplierName = db.FeedSuppliers.Where(s => s.Id == x.FeedSupplierId).Select(s => s.Name).FirstOrDefault(),
-            x.BatchId, x.ProductionGroupId, ProductionStage = x.ProductionStage.HasValue ? x.ProductionStage.Value.ToString() : null,
-            x.PurchaseReference, x.PurchaseDate, x.QuantityPurchasedKg, x.PackageCount, x.UnitWeightKg, x.PricePerPackage, x.DiscountAmount, x.DeliveryCost, x.TotalCost,
-            x.FirstConsumedOn, x.LastConsumedOn, x.DepletedOn, Status = x.Status.ToString(), x.Notes,
-            RemainingKg = db.FeedStockTransactions.Where(t => t.FeedPurchaseId == x.Id).Sum(t => (decimal?)(t.TransactionType == FeedStockTransactionType.Purchase ? x.PackageCount * x.UnitWeightKg : (t.TransactionType == FeedStockTransactionType.AdjustmentIn || t.TransactionType == FeedStockTransactionType.Returned || t.TransactionType == FeedStockTransactionType.TransferIn) ? t.QuantityKg : -t.QuantityKg)) ?? 0m
-        }).ToListAsync(ct);
-        return Ok(rows);
+        var purchases = await db.FeedPurchases.AsNoTracking()
+            .OrderByDescending(x => x.PurchaseDate)
+            .Select(x => new {
+                x.Id, x.FeedProductId,
+                ProductName = db.FeedProducts.Where(p => p.Id == x.FeedProductId).Select(p => p.Name).FirstOrDefault(),
+                x.FeedSupplierId,
+                SupplierName = db.FeedSuppliers.Where(s => s.Id == x.FeedSupplierId).Select(s => s.Name).FirstOrDefault(),
+                x.BatchId, x.ProductionGroupId,
+                ProductionStage = x.ProductionStage.HasValue ? x.ProductionStage.Value.ToString() : null,
+                x.PurchaseReference, x.PurchaseDate, x.QuantityPurchasedKg, x.PackageCount, x.UnitWeightKg,
+                x.PricePerPackage, x.DiscountAmount, x.DeliveryCost, x.TotalCost,
+                x.FirstConsumedOn, x.LastConsumedOn, x.DepletedOn,
+                Status = x.Status.ToString(), x.Notes
+            }).ToListAsync(ct);
+
+        var purchaseIds = purchases.Select(x => x.Id).ToList();
+        var transactions = await db.FeedStockTransactions.AsNoTracking()
+            .Where(t => t.FeedPurchaseId.HasValue && purchaseIds.Contains(t.FeedPurchaseId.Value))
+            .Select(t => new { t.FeedPurchaseId, t.TransactionType, t.QuantityKg })
+            .ToListAsync(ct);
+
+        var remainingByPurchase = transactions
+            .GroupBy(t => t.FeedPurchaseId!.Value)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Sum(t => t.TransactionType == FeedStockTransactionType.Purchase
+                    ? purchases.First(p => p.Id == g.Key).PackageCount * purchases.First(p => p.Id == g.Key).UnitWeightKg
+                    : (t.TransactionType == FeedStockTransactionType.AdjustmentIn ||
+                       t.TransactionType == FeedStockTransactionType.Returned ||
+                       t.TransactionType == FeedStockTransactionType.TransferIn)
+                        ? t.QuantityKg
+                        : -t.QuantityKg));
+
+        return Ok(purchases.Select(p => new {
+            p.Id, p.FeedProductId, p.ProductName, p.FeedSupplierId, p.SupplierName,
+            p.BatchId, p.ProductionGroupId, p.ProductionStage, p.PurchaseReference, p.PurchaseDate,
+            p.QuantityPurchasedKg, p.PackageCount, p.UnitWeightKg, p.PricePerPackage,
+            p.DiscountAmount, p.DeliveryCost, p.TotalCost, p.FirstConsumedOn, p.LastConsumedOn,
+            p.DepletedOn, p.Status, p.Notes,
+            RemainingKg = remainingByPurchase.GetValueOrDefault(p.Id, 0m)
+        }));
     }
 
     [HttpPost("feed/purchases")]
@@ -284,12 +316,41 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
     [HttpGet("feed/stock")]
     public async Task<IActionResult> GetStock(CancellationToken ct)
     {
-        var rows = await db.FeedProducts.AsNoTracking().Select(p => new {
+        var products = await db.FeedProducts.AsNoTracking()
+            .Select(p => new { p.Id, p.Name, p.Brand })
+            .OrderBy(p => p.Name)
+            .ToListAsync(ct);
+
+        var transactions = await db.FeedStockTransactions.AsNoTracking()
+            .Select(t => new { t.FeedProductId, t.FeedPurchaseId, t.TransactionType, t.QuantityKg })
+            .ToListAsync(ct);
+
+        var purchases = await db.FeedPurchases.AsNoTracking()
+            .Select(p => new { p.Id, p.PackageCount, p.UnitWeightKg })
+            .ToDictionaryAsync(p => p.Id, ct);
+
+        var quantitiesByProduct = transactions
+            .GroupBy(t => t.FeedProductId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Sum(t => {
+                    if (t.TransactionType == FeedStockTransactionType.Purchase &&
+                        t.FeedPurchaseId.HasValue &&
+                        purchases.TryGetValue(t.FeedPurchaseId.Value, out var purchase))
+                        return purchase.PackageCount * purchase.UnitWeightKg;
+
+                    return (t.TransactionType == FeedStockTransactionType.Purchase ||
+                            t.TransactionType == FeedStockTransactionType.AdjustmentIn ||
+                            t.TransactionType == FeedStockTransactionType.Returned ||
+                            t.TransactionType == FeedStockTransactionType.TransferIn)
+                        ? t.QuantityKg
+                        : -t.QuantityKg;
+                }));
+
+        return Ok(products.Select(p => new {
             p.Id, p.Name, p.Brand,
-            QuantityOnHandKg = db.FeedStockTransactions.Where(t => t.FeedProductId == p.Id)
-                .Sum(t => (decimal?)(t.TransactionType == FeedStockTransactionType.Purchase ? (db.FeedPurchases.Where(fp => fp.Id == t.FeedPurchaseId).Select(fp => (decimal?)(fp.PackageCount * fp.UnitWeightKg)).FirstOrDefault() ?? t.QuantityKg) : (t.TransactionType == FeedStockTransactionType.AdjustmentIn || t.TransactionType == FeedStockTransactionType.Returned || t.TransactionType == FeedStockTransactionType.TransferIn) ? t.QuantityKg : -t.QuantityKg)) ?? 0m
-        }).OrderBy(x => x.Name).ToListAsync(ct);
-        return Ok(rows);
+            QuantityOnHandKg = quantitiesByProduct.GetValueOrDefault(p.Id, 0m)
+        }));
     }
 
     [HttpGet("feed/consumption")]
