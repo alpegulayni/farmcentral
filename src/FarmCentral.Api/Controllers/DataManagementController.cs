@@ -76,9 +76,13 @@ public sealed class DataManagementController(
             foreach (var entity in plan)
             {
                 var table = GetTable(entity);
+                // Identifiers come only from EF model metadata and are SQL-quoted;
+                // SQL parameters cannot be used for table or column identifiers.
+#pragma warning disable EF1002
                 await db.Database.ExecuteSqlRawAsync(
                     $"DELETE FROM {Quote(table.Schema ?? "dbo")}.{Quote(table.Name)}",
                     cancellationToken);
+#pragma warning restore EF1002
             }
 
             await transaction.CommitAsync(cancellationToken);
@@ -212,9 +216,13 @@ public sealed class DataManagementController(
 
         var assignments = string.Join(", ", nullableColumns.Select(column =>
             $"{Quote(column!)} = NULL"));
+        // Column and table identifiers come from EF model metadata and are quoted.
+        // SQL parameters cannot be used for identifiers.
+#pragma warning disable EF1002
         await db.Database.ExecuteSqlRawAsync(
             $"UPDATE {Quote(table.Schema ?? "dbo")}.{Quote(table.Name)} SET {assignments}",
             cancellationToken);
+#pragma warning restore EF1002
     }
 
     private static bool HasNullableSelfReference(IEntityType entity) =>
