@@ -10,15 +10,32 @@ namespace FarmCentral.Api.Controllers;
 public sealed class LivestockSalesController(FarmCentralDbContext db) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> GetSales([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct)
+    public async Task<IActionResult> GetSales([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] Guid? groupId, CancellationToken ct)
     {
         var query = db.LivestockTransactions.AsNoTracking()
             .Where(x => x.TransactionType == LivestockTransactionType.Sale);
         if (from.HasValue) query = query.Where(x => x.TransactionDate >= from.Value);
         if (to.HasValue) query = query.Where(x => x.TransactionDate <= to.Value);
-        var sales = await query.OrderByDescending(x => x.TransactionDate)
-            .Select(x => new { x.Id, x.LivestockId, x.TransactionDate, ActualSellingPrice = x.Amount, x.IsVoided,
-                x.PartyName, x.ReferenceNumber, x.Notes })
+        if (groupId.HasValue)
+            query = query.Where(s => db.ProductionGroupMembers.Any(m =>
+                m.LivestockId == s.LivestockId &&
+                m.ProductionGroupId == groupId.Value &&
+                m.JoinedOn <= s.TransactionDate &&
+                (m.LeftOn == null || m.LeftOn >= s.TransactionDate)));
+
+        var sales = await query.OrderByDescending(x => x.CreatedAt)
+            .Select(x => new {
+                x.Id, x.LivestockId, x.TransactionDate, x.CreatedAt,
+                ActualSellingPrice = x.Amount, x.IsVoided,
+                x.PartyName, x.ReferenceNumber, x.Notes,
+                Group = db.ProductionGroupMembers
+                    .Where(m => m.LivestockId == x.LivestockId &&
+                        m.JoinedOn <= x.TransactionDate &&
+                        (m.LeftOn == null || m.LeftOn >= x.TransactionDate))
+                    .Join(db.ProductionGroups, m => m.ProductionGroupId, g => g.Id,
+                        (m, g) => new { g.Id, g.Name, g.GroupNumber })
+                    .FirstOrDefault()
+            })
             .ToListAsync(ct);
         return Ok(sales);
     }
