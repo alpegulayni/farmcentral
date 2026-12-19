@@ -46,7 +46,7 @@ public sealed class GeneralLivestockExpensesController(IFarmCentralDbContext db)
                 livestockName = animal.Name,
                 animal.TagNumber,
                 livestockType = animal.Type.ToString(),
-                expense.LivestockType,
+                expenseLivestockType = expense.LivestockType.ToString(),
                 expense.Category,
                 expense.Description,
                 expense.ExpenseDate,
