@@ -4,6 +4,7 @@ namespace FarmCentral.Application.Abstractions;
 public interface IFarmCentralDbContext
 {
     DbSet<LivestockEntity> Livestock { get; }
+    DbSet<FarmCentral.Domain.Entities.FarmSetting> FarmSettings { get; }
     DbSet<FarmCentral.Domain.Entities.LivestockWeightHistory> LivestockWeightHistory { get; }
     DbSet<FarmCentral.Domain.Entities.LivestockHealthRecord> LivestockHealthRecords { get; }
     DbSet<FarmCentral.Domain.Entities.LivestockVaccination> LivestockVaccinations { get; }
