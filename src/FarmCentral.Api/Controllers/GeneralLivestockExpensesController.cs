@@ -55,7 +55,6 @@ public sealed class GeneralLivestockExpensesController(IFarmCentralDbContext db)
         if (request.Allocations.GroupBy(x => x.LivestockId).Any(g => g.Count() > 1))
             return BadRequest("A livestock record can only appear once per allocation request.");
 
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var expense = await db.GeneralLivestockExpenses.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (expense is null) return NotFound();
         var alreadyAllocated = await db.GeneralLivestockExpenseAllocations
@@ -75,7 +74,6 @@ public sealed class GeneralLivestockExpensesController(IFarmCentralDbContext db)
                 AllocatedAmount = item.Amount, AllocationMethod = "Manual", Notes = Normalize(item.Notes)
             });
         await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
         return Ok(new { allocatedAmount = alreadyAllocated + requested, remainingAmount = expense.Amount - alreadyAllocated - requested });
     }
 
