@@ -60,6 +60,17 @@ public sealed class LivestockProfitabilityController(FarmCentralDbContext db) : 
             foreach (var allocation in allocations)
                 costs.Add(new { category = allocation.Category, source = "Allocated general expense", amount = allocation.AllocatedAmount });
 
+            var directFeed = await db.FeedConsumptionRecords.AsNoTracking()
+                .Where(x => x.LivestockId == animal.Id && x.ConsumptionDate <= sale.TransactionDate)
+                .ToListAsync(ct);
+            foreach (var consumption in directFeed)
+            {
+                var lot = await db.FeedPurchases.AsNoTracking().FirstOrDefaultAsync(p => p.Id == consumption.FeedPurchaseId, ct);
+                if (lot is not null && lot.QuantityPurchasedKg > 0)
+                    costs.Add(new { category = "Feed", source = "Individual feed consumption",
+                        amount = consumption.QuantityKg * (lot.TotalCost / lot.QuantityPurchasedKg) });
+            }
+
             var memberships = await db.ProductionGroupMembers.AsNoTracking()
                 .Where(m => m.LivestockId == animal.Id && m.JoinedOn <= sale.TransactionDate &&
                     (!m.LeftOn.HasValue || m.LeftOn >= sale.TransactionDate))
