@@ -946,6 +946,40 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
                 b.ToTable("FeedConsumptionRecords", (string)null);
             });
 
+            modelBuilder.Entity("FarmCentral.Domain.Entities.GeneralLivestockExpense", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<string>("LivestockType").IsRequired().HasMaxLength(30).HasColumnType("nvarchar(30)");
+                b.Property<string>("Category").IsRequired().HasMaxLength(80).HasColumnType("nvarchar(80)");
+                b.Property<string>("Description").IsRequired().HasMaxLength(250).HasColumnType("nvarchar(250)");
+                b.Property<decimal>("Amount").HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+                b.Property<DateOnly>("ExpenseDate").HasColumnType("date");
+                b.Property<string?>("SupplierName").HasMaxLength(150).HasColumnType("nvarchar(150)");
+                b.Property<string?>("ReceiptNumber").HasMaxLength(100).HasColumnType("nvarchar(100)");
+                b.Property<string?>("Notes").HasMaxLength(1000).HasColumnType("nvarchar(1000)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("LivestockType", "ExpenseDate");
+                b.ToTable("GeneralLivestockExpenses", (string)null);
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.GeneralLivestockExpenseAllocation", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<Guid>("GeneralLivestockExpenseId").HasColumnType("uniqueidentifier");
+                b.Property<Guid>("LivestockId").HasColumnType("uniqueidentifier");
+                b.Property<decimal>("AllocatedAmount").HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+                b.Property<DateTimeOffset>("AllocatedAt").HasColumnType("datetimeoffset");
+                b.Property<string>("AllocationMethod").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)");
+                b.Property<string?>("Notes").HasMaxLength(1000).HasColumnType("nvarchar(1000)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("GeneralLivestockExpenseId", "LivestockId");
+                b.HasIndex("LivestockId");
+                b.ToTable("GeneralLivestockExpenseAllocations", (string)null);
+            });
+
             modelBuilder.Entity("FarmCentral.Domain.Entities.ProductionGroupExpense", b =>
             {
                 b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
@@ -1063,6 +1097,14 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("FarmCentral.Domain.Entities.FeedConsumptionRecord", b =>
             {
                 b.HasOne("FarmCentral.Domain.Entities.LivestockProductionStageHistory", null).WithMany().HasForeignKey("StageHistoryId").OnDelete(DeleteBehavior.Restrict);
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.GeneralLivestockExpenseAllocation", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.GeneralLivestockExpense", null).WithMany().HasForeignKey("GeneralLivestockExpenseId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            });
+            modelBuilder.Entity("FarmCentral.Domain.Entities.GeneralLivestockExpenseAllocation", b =>
+            {
+                b.HasOne("FarmCentral.Domain.Entities.Livestock", null).WithMany().HasForeignKey("LivestockId").OnDelete(DeleteBehavior.Restrict).IsRequired();
             });
             modelBuilder.Entity("FarmCentral.Domain.Entities.ProductionGroupExpense", b =>
             {
