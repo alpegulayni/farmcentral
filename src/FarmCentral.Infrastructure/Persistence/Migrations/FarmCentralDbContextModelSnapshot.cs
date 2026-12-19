@@ -1073,6 +1073,15 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
                 b.HasOne("FarmCentral.Domain.Entities.ProductionGroup", null).WithMany().HasForeignKey("ProductionGroupId").OnDelete(DeleteBehavior.Restrict) .IsRequired();
             });
 
+            modelBuilder.Entity("FarmCentral.Domain.Entities.FarmSetting", b =>
+            {
+                b.Property<string>("Key").HasMaxLength(150).HasColumnType("nvarchar(150)");
+                b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.Property<string>("Value").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)");
+                b.HasKey("Key");
+                b.ToTable("FarmSettings");
+            });
+
 #pragma warning restore 612, 618
         }
     }
