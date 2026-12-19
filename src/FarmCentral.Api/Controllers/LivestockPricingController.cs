@@ -53,6 +53,46 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
         return Ok(await CalculateAnimal(animal, request.TargetProfitMargin, ct));
     }
 
+    [HttpGet("groups/{groupId:guid}")]
+    public async Task<IActionResult> GetGroup(Guid groupId, [FromQuery] decimal? targetProfitMargin, CancellationToken ct)
+    {
+        if (!IsValidMargin(targetProfitMargin)) return BadRequest("Target profit margin must be greater than or equal to 0 and less than 100.");
+        var group = await db.ProductionGroups.AsNoTracking().FirstOrDefaultAsync(x => x.Id == groupId, ct);
+        if (group is null) return NotFound("Production group was not found.");
+
+        var members = await db.ProductionGroupMembers.AsNoTracking()
+            .Where(x => x.ProductionGroupId == groupId && !x.LeftOn.HasValue)
+            .ToListAsync(ct);
+        var memberIds = members.Select(x => x.LivestockId).Distinct().ToArray();
+        var animals = await db.Livestock.AsNoTracking().Where(x => memberIds.Contains(x.Id))
+            .OrderBy(x => x.TagNumber).ToListAsync(ct);
+        var results = new List<AnimalPricingResult>();
+        foreach (var animal in animals)
+            results.Add(await CalculateAnimal(animal, targetProfitMargin, ct));
+
+        var totalCost = results.Sum(x => x.TotalRaisingCost);
+        var totalWeight = results.Sum(x => x.CurrentWeightKg ?? 0m);
+        var breakEven = totalWeight > 0 ? totalCost / totalWeight : (decimal?)null;
+        var suggested = breakEven.HasValue && targetProfitMargin.HasValue
+            ? breakEven.Value / (1m - targetProfitMargin.Value / 100m) : (decimal?)null;
+        var suggestedTotal = suggested.HasValue ? suggested.Value * totalWeight : (decimal?)null;
+
+        return Ok(new
+        {
+            group.Id, group.GroupNumber, group.Name, LivestockType = group.LivestockType.ToString(),
+            MemberCount = animals.Count, TotalWeightKg = totalWeight, TotalRaisingCost = totalCost,
+            FeedCost = results.Sum(x => x.FeedCost), OtherExpenses = results.Sum(x => x.OtherExpenses),
+            BreakEvenPricePerKg = breakEven, TargetProfitMargin = targetProfitMargin,
+            SuggestedPricePerKg = suggested, SuggestedSellingAmount = suggestedTotal,
+            ExpectedProfit = suggestedTotal.HasValue ? suggestedTotal.Value - totalCost : (decimal?)null,
+            Animals = results
+        });
+    }
+
+    [HttpPost("groups/{groupId:guid}/calculate")]
+    public Task<IActionResult> CalculateGroup(Guid groupId, CalculatePricingRequest request, CancellationToken ct) =>
+        GetGroup(groupId, request.TargetProfitMargin, ct);
+
     private async Task<AnimalPricingResult> CalculateAnimal(Livestock animal, decimal? margin, CancellationToken ct)
     {
         var details = new List<PricingCostLine>();
@@ -70,7 +110,6 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
         var directConsumption = await db.FeedConsumptionRecords.AsNoTracking()
             .Where(x => x.LivestockId == animal.Id)
             .ToListAsync(ct);
-        var directConsumptionIds = directConsumption.Select(x => x.Id).ToHashSet();
         var directLotIds = directConsumption.Select(x => x.FeedPurchaseId).Distinct().ToArray();
         var directLots = await db.FeedPurchases.AsNoTracking().Where(x => directLotIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
         foreach (var consumption in directConsumption)
