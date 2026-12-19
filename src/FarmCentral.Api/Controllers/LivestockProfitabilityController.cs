@@ -48,7 +48,7 @@ public sealed class LivestockProfitabilityController(FarmCentralDbContext db) : 
                 costs.Add(new { category = "Acquisition", source = "Livestock purchase", amount = acquisition });
 
             var direct = await db.LivestockExpenses.AsNoTracking()
-                .Where(x => x.LivestockId == animal.Id && x.ExpenseDate <= sale.TransactionDate)
+                .Where(x => x.LivestockId == animal.Id && x.ExpenseDate <= sale.TransactionDate && x.ExpenseCategory != LivestockExpenseCategory.Feed)
                 .ToListAsync(ct);
             foreach (var expense in direct)
                 costs.Add(new { category = expense.ExpenseCategory.ToString(), source = "Individual expense", amount = expense.Amount });
