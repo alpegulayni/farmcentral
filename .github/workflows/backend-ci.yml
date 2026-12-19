@@ -1,0 +1,22 @@
+name: Backend CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "feat/**", "fix/**"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore FarmCentral.sln
+      - name: Build
+        run: dotnet build FarmCentral.sln --configuration Release --no-restore
+      - name: Test
+        run: dotnet test FarmCentral.sln --configuration Release --no-build --verbosity normal
