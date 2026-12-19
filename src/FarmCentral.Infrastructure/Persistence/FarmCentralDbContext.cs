@@ -31,10 +31,33 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
     public DbSet<FeedConsumptionRecord> FeedConsumptionRecords => Set<FeedConsumptionRecord>();
     public DbSet<ProductionGroupExpense> ProductionGroupExpenses => Set<ProductionGroupExpense>();
     public DbSet<ProductionGroupValuation> ProductionGroupValuations => Set<ProductionGroupValuation>();
+    public DbSet<GeneralLivestockExpense> GeneralLivestockExpenses => Set<GeneralLivestockExpense>();
+    public DbSet<GeneralLivestockExpenseAllocation> GeneralLivestockExpenseAllocations => Set<GeneralLivestockExpenseAllocation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<GeneralLivestockExpense>(e =>
+        {
+            e.ToTable("GeneralLivestockExpenses"); e.HasKey(x => x.Id);
+            e.Property(x => x.LivestockType).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Category).HasMaxLength(80).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(250).IsRequired();
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.Property(x => x.SupplierName).HasMaxLength(150);
+            e.Property(x => x.ReceiptNumber).HasMaxLength(100);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.HasIndex(x => new { x.LivestockType, x.ExpenseDate });
+        });
+        modelBuilder.Entity<GeneralLivestockExpenseAllocation>(e =>
+        {
+            e.ToTable("GeneralLivestockExpenseAllocations"); e.HasKey(x => x.Id);
+            e.Property(x => x.AllocatedAmount).HasPrecision(18, 2);
+            e.Property(x => x.AllocationMethod).HasMaxLength(40).IsRequired();
+            e.HasOne<GeneralLivestockExpense>().WithMany().HasForeignKey(x => x.GeneralLivestockExpenseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LivestockEntity>().WithMany().HasForeignKey(x => x.LivestockId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.GeneralLivestockExpenseId, x.LivestockId });
+        });
         modelBuilder.Entity<FarmSetting>(e =>
         {
             e.ToTable("FarmSettings"); e.HasKey(x => x.Key);
