@@ -6,6 +6,7 @@ namespace FarmCentral.Infrastructure.Persistence;
 public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> options) : DbContext(options), IFarmCentralDbContext
 {
     public DbSet<LivestockEntity> Livestock => Set<LivestockEntity>();
+    public DbSet<FarmSetting> FarmSettings => Set<FarmSetting>();
     public DbSet<LivestockWeightHistory> LivestockWeightHistory => Set<LivestockWeightHistory>();
     public DbSet<LivestockHealthRecord> LivestockHealthRecords => Set<LivestockHealthRecord>();
     public DbSet<LivestockVaccination> LivestockVaccinations => Set<LivestockVaccination>();
@@ -34,6 +35,12 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<FarmSetting>(e =>
+        {
+            e.ToTable("FarmSettings"); e.HasKey(x => x.Key);
+            e.Property(x => x.Key).HasMaxLength(150);
+            e.Property(x => x.Value).HasMaxLength(100).IsRequired();
+        });
         modelBuilder.Entity<LivestockEntity>(e =>
         {
             e.ToTable("Livestock"); e.HasKey(x => x.Id);
