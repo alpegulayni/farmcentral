@@ -8,8 +8,7 @@ namespace FarmCentral.Api.Controllers;
 [ApiController]
 [Route("api/v1/admin/data-management")]
 public sealed class DataManagementController(
-    FarmCentralDbContext db,
-    IConfiguration configuration) : ControllerBase
+    FarmCentralDbContext db) : ControllerBase
 {
     [HttpGet("tables")]
     public async Task<IActionResult> GetTables(CancellationToken cancellationToken)
@@ -53,10 +52,6 @@ public sealed class DataManagementController(
         DataClearRequest request,
         CancellationToken cancellationToken)
     {
-        if (!configuration.GetValue<bool>("AdminDataManagement:EnableDelete"))
-            return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                new { message = "Data clearing is disabled. Set AdminDataManagement:EnableDelete=true only in a controlled environment." });
-
         if (!TryResolveSelection(request, out var selected, out var error))
             return BadRequest(new { message = error });
 
