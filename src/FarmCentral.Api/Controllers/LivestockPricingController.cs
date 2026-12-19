@@ -75,7 +75,10 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
         var breakEven = totalWeight > 0 ? totalCost / totalWeight : (decimal?)null;
         var suggested = breakEven.HasValue && targetProfitMargin.HasValue
             ? breakEven.Value / (1m - targetProfitMargin.Value / 100m) : (decimal?)null;
-        var suggestedTotal = suggested.HasValue ? suggested.Value * totalWeight : (decimal?)null;
+        // Total selling amount and profit can be calculated from total cost without weight.
+        // Weight is only required to derive a per-kg selling price.
+        var suggestedTotal = targetProfitMargin.HasValue
+            ? totalCost / (1m - targetProfitMargin.Value / 100m) : (decimal?)null;
 
         return Ok(new
         {
@@ -168,7 +171,10 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
         var breakEven = weight is > 0 ? totalCost / weight.Value : (decimal?)null;
         var suggestedPerKg = breakEven.HasValue && margin.HasValue
             ? breakEven.Value / (1m - margin.Value / 100m) : (decimal?)null;
-        var suggestedTotal = suggestedPerKg.HasValue && weight.HasValue ? suggestedPerKg.Value * weight.Value : (decimal?)null;
+        // Total selling amount and profit do not depend on weight. Weight is only
+        // required for the suggested selling price per kilogram.
+        var suggestedTotal = margin.HasValue
+            ? totalCost / (1m - margin.Value / 100m) : (decimal?)null;
         var marketValue = animal.CurrentMarketValue;
         var marketPerKg = marketValue.HasValue && weight is > 0 ? marketValue.Value / weight.Value : (decimal?)null;
         var expectedProfit = suggestedTotal.HasValue ? suggestedTotal.Value - totalCost : (decimal?)null;
