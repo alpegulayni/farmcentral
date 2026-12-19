@@ -29,6 +29,37 @@ public sealed class GeneralLivestockExpensesController(IFarmCentralDbContext db)
         }));
     }
 
+
+    [HttpGet("allocations")]
+    public async Task<IActionResult> GetAllAllocations(CancellationToken ct)
+    {
+        var rows = await (from allocation in db.GeneralLivestockExpenseAllocations.AsNoTracking()
+            join expense in db.GeneralLivestockExpenses.AsNoTracking()
+                on allocation.GeneralLivestockExpenseId equals expense.Id
+            join animal in db.Livestock.AsNoTracking()
+                on allocation.LivestockId equals animal.Id
+            orderby allocation.AllocatedAt descending
+            select new {
+                allocation.Id,
+                allocation.GeneralLivestockExpenseId,
+                allocation.LivestockId,
+                livestockName = animal.Name,
+                animal.TagNumber,
+                livestockType = animal.Type.ToString(),
+                expenseLivestockType = expense.LivestockType.ToString(),
+                expense.Category,
+                expense.Description,
+                expense.ExpenseDate,
+                expenseAmount = expense.Amount,
+                allocatedAmount = allocation.AllocatedAmount,
+                allocation.AllocatedAt,
+                allocation.AllocationMethod,
+                allocation.Notes
+            }).ToListAsync(ct);
+
+        return Ok(rows);
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create(CreateGeneralLivestockExpenseRequest request, CancellationToken ct)
     {
