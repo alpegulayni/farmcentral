@@ -99,6 +99,11 @@ public sealed class FifoFeedConsumptionController(IFarmCentralDbContext db) : Co
             lot.FirstConsumedOn ??= request.ConsumptionDate;
             if (!lot.LastConsumedOn.HasValue || request.ConsumptionDate > lot.LastConsumedOn.Value)
                 lot.LastConsumedOn = request.ConsumptionDate;
+            if (allocated == available)
+            {
+                lot.DepletedOn = request.ConsumptionDate;
+                lot.Status = FeedPurchaseStatus.Depleted;
+            }
 
             allocations.Add(new ConsumptionAllocation(lot.Id, lot.PurchaseReference, allocated, unitCost, allocated * unitCost));
             remainingToAllocate -= allocated;
