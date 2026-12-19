@@ -17,10 +17,31 @@ public sealed class LivestockSalesController(FarmCentralDbContext db) : Controll
         if (from.HasValue) query = query.Where(x => x.TransactionDate >= from.Value);
         if (to.HasValue) query = query.Where(x => x.TransactionDate <= to.Value);
         var sales = await query.OrderByDescending(x => x.TransactionDate)
-            .Select(x => new { x.Id, x.LivestockId, x.TransactionDate, ActualSellingPrice = x.Amount,
+            .Select(x => new { x.Id, x.LivestockId, x.TransactionDate, ActualSellingPrice = x.Amount, x.IsVoided,
                 x.PartyName, x.ReferenceNumber, x.Notes })
             .ToListAsync(ct);
         return Ok(sales);
+    }
+
+    [HttpPost("{saleId:guid}/void")]
+    public async Task<IActionResult> VoidSale(Guid saleId, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var sale = await db.LivestockTransactions.FirstOrDefaultAsync(
+            x => x.Id == saleId && x.TransactionType == LivestockTransactionType.Sale, ct);
+        if (sale is null) return NotFound("Sale record was not found.");
+        if (sale.IsVoided) return Conflict("This sale has already been marked as not sold.");
+
+        var animal = await db.Livestock.FirstOrDefaultAsync(x => x.Id == sale.LivestockId, ct);
+        if (animal is null) return NotFound("The livestock linked to this sale was not found.");
+        if (animal.Status != LivestockStatus.Sold)
+            return Conflict("The livestock status has changed since this sale was recorded. Review the animal before reversing this sale.");
+
+        sale.IsVoided = true;
+        animal.ChangeStatus(LivestockStatus.Active);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return Ok(new { sale.Id, sale.LivestockId, sale.IsVoided, LivestockStatus = animal.Status.ToString() });
     }
 
     [HttpPost]
