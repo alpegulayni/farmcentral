@@ -81,6 +81,7 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
         {
             group.Id, group.GroupNumber, group.Name, LivestockType = group.LivestockType.ToString(),
             MemberCount = animals.Count, TotalWeightKg = totalWeight, TotalRaisingCost = totalCost,
+            AcquisitionCost = results.Sum(x => x.AcquisitionCost),
             FeedCost = results.Sum(x => x.FeedCost), OtherExpenses = results.Sum(x => x.OtherExpenses),
             BreakEvenPricePerKg = breakEven, TargetProfitMargin = targetProfitMargin,
             SuggestedPricePerKg = suggested, SuggestedSellingAmount = suggestedTotal,
@@ -98,7 +99,9 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
         var details = new List<PricingCostLine>();
         var asOf = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        if (animal.AcquisitionType == AcquisitionType.Purchased && animal.PurchaseAmount is > 0)
+        // PurchaseAmount is the authoritative recorded cash outlay. Do not require the
+        // AcquisitionType flag: legacy records may have an amount but an Unknown type.
+        if (animal.PurchaseAmount is > 0)
             details.Add(new("Animal acquisition", "Livestock", animal.Id, animal.PurchaseDate ?? animal.DateAcquired, null, null, animal.PurchaseAmount.Value));
 
         var directExpenses = await db.LivestockExpenses.AsNoTracking()
@@ -160,6 +163,7 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
             .Select(x => (decimal?)x.Weight)
             .FirstOrDefaultAsync(ct);
         var weight = latestWeight ?? animal.CurrentWeight;
+        var acquisitionCost = details.Where(x => x.Category == "Animal acquisition").Sum(x => x.Amount);
         var totalCost = details.Sum(x => x.Amount);
         var breakEven = weight is > 0 ? totalCost / weight.Value : (decimal?)null;
         var suggestedPerKg = breakEven.HasValue && margin.HasValue
@@ -173,7 +177,7 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
 
         return new AnimalPricingResult(
             animal.Id, animal.TagNumber, animal.Name, animal.Type.ToString(), animal.Breed,
-            weight, productionDays, totalCost,
+            weight, productionDays, totalCost, acquisitionCost,
             details.Where(x => x.Category.StartsWith("Feed", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount),
             details.Where(x => !x.Category.StartsWith("Feed", StringComparison.OrdinalIgnoreCase) && x.SourceType != "Livestock").Sum(x => x.Amount),
             breakEven, margin, suggestedPerKg, suggestedTotal, marketPerKg, marketValue, expectedProfit,
@@ -195,7 +199,7 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
     public sealed record PricingCostLine(string Category, string SourceType, Guid SourceId, DateOnly? Date,
         decimal? QuantityKg, decimal? UnitCostPerKg, decimal Amount);
     public sealed record AnimalPricingResult(Guid LivestockId, string TagNumber, string Name, string Type, string? Breed,
-        decimal? CurrentWeightKg, int? ProductionDays, decimal TotalRaisingCost, decimal FeedCost, decimal OtherExpenses,
+        decimal? CurrentWeightKg, int? ProductionDays, decimal TotalRaisingCost, decimal AcquisitionCost, decimal FeedCost, decimal OtherExpenses,
         decimal? BreakEvenPricePerKg, decimal? TargetProfitMargin, decimal? SuggestedPricePerKg,
         decimal? SuggestedSellingAmount, decimal? MarketPricePerKg, decimal? EstimatedMarketValue,
         decimal? ExpectedProfit, bool DataComplete, IReadOnlyList<PricingCostLine> CostBreakdown);
