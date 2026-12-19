@@ -28,5 +28,7 @@ public interface IFarmCentralDbContext
     DbSet<FarmCentral.Domain.Entities.FeedConsumptionRecord> FeedConsumptionRecords { get; }
     DbSet<FarmCentral.Domain.Entities.ProductionGroupExpense> ProductionGroupExpenses { get; }
     DbSet<FarmCentral.Domain.Entities.ProductionGroupValuation> ProductionGroupValuations { get; }
+    DbSet<FarmCentral.Domain.Entities.GeneralLivestockExpense> GeneralLivestockExpenses { get; }
+    DbSet<FarmCentral.Domain.Entities.GeneralLivestockExpenseAllocation> GeneralLivestockExpenseAllocations { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
