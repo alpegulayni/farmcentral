@@ -142,7 +142,7 @@ public sealed class LivestockProfitabilityController(FarmCentralDbContext db) : 
 
         return Ok(new {
             From = from, To = to, TotalSales = rows.Count, TotalRevenue = totalRevenue,
-            TotalCost, NetProfit = totalRevenue - totalCost,
+            TotalCost = totalCost, NetProfit = totalRevenue - totalCost,
             ProfitMargin = totalRevenue > 0 ? (totalRevenue - totalCost) / totalRevenue * 100m : (decimal?)null,
             UnallocatedGeneralExpenses = unallocated.Sum(x => x.Amount),
             UnallocatedExpenseCount = unallocated.Count,
