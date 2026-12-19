@@ -4,12 +4,27 @@ FarmCentral is a .NET 8 REST API for farm operations, built with Clean Architect
 
 ## Architecture
 
+The API is organized into four layers. Dependencies point inward: the API and Infrastructure depend on Application abstractions, while Domain remains independent of frameworks and storage.
+
+```mermaid
+flowchart TB
+    Client["Web / API clients"] --> API["FarmCentral.Api<br/>ASP.NET Core controllers"]
+    API --> APP["FarmCentral.Application<br/>Use cases and abstractions"]
+    INFRA["FarmCentral.Infrastructure<br/>EF Core persistence and integrations"] --> APP
+    INFRA --> DOMAIN["FarmCentral.Domain<br/>Entities and business rules"]
+    APP --> DOMAIN
+    INFRA --> DB[("Microsoft SQL Server")]
+    INFRA --> S3[("Private Amazon S3<br/>Livestock photos")]
+    API --> SWAGGER["Swagger / OpenAPI"]
+    API --> HEALTH["GET /health"]
+```
+
+### Project responsibilities
+
 - **Domain** — business entities and rules; no infrastructure dependencies.
 - **Application** — use-case contracts and abstractions.
-- **Infrastructure** — EF Core persistence using **Microsoft SQL Server**.
+- **Infrastructure** — EF Core persistence using **Microsoft SQL Server**, plus external integrations such as private S3 photo storage.
 - **Api** — ASP.NET Core controllers, HTTP concerns, Swagger and health endpoint.
-
-Dependencies point inward. The Domain layer stays independent of frameworks and storage.
 
 ## Requirements
 
@@ -69,9 +84,12 @@ For a deployed environment, provide the connection string through the host secre
 
 EF Core migrations are maintained in `src/FarmCentral.Infrastructure/Persistence/Migrations`. Apply migrations to the intended SQL Server database using the repository established deployment process. Always confirm the target connection string before applying migrations, and take an appropriate backup before changing a non-disposable database.
 
-## Initial API
+## API overview
 
-- `GET /health`
+The API exposes versioned endpoints under `/api/v1`. Use Swagger/OpenAPI at runtime for the complete, current endpoint contract.
+
+### Livestock
+
 - `GET /api/v1/livestock`
 - `GET /api/v1/livestock/{id}`
 - `POST /api/v1/livestock`
@@ -86,6 +104,17 @@ Example request:
   "birthDate": "2024-01-15"
 }
 ```
+
+### General livestock expenses
+
+General expenses are recorded separately from individual livestock expenses and production-group expenses. The ledger is associated with a livestock type and supports manual allocations to active animals of the matching type.
+
+- `GET /api/v1/general-livestock-expenses` — list ledger entries with allocated and remaining balances.
+- `POST /api/v1/general-livestock-expenses` — create a general expense.
+- `POST /api/v1/general-livestock-expenses/{id}/allocations` — allocate part of an expense to one or more eligible animals.
+- `GET /api/v1/general-livestock-expenses/{id}/allocations` — view allocation history.
+
+Allocation requests are validated against the expense's remaining balance. This ledger does not replace individual or production-group expense records.
 
 ## Livestock photos (Amazon S3)
 
