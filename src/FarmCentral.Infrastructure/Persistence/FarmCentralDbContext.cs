@@ -54,6 +54,7 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
             e.ToTable("GeneralLivestockExpenseAllocations"); e.HasKey(x => x.Id);
             e.Property(x => x.AllocatedAmount).HasPrecision(18, 2);
             e.Property(x => x.AllocationMethod).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Notes).HasMaxLength(1000);
             e.HasOne<GeneralLivestockExpense>().WithMany().HasForeignKey(x => x.GeneralLivestockExpenseId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<LivestockEntity>().WithMany().HasForeignKey(x => x.LivestockId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.GeneralLivestockExpenseId, x.LivestockId });
