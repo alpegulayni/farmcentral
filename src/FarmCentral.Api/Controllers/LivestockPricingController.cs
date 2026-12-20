@@ -137,19 +137,39 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
                     .Where(x => groupIds.Contains(x.ProductionGroupId) && x.LivestockId == null)
                     .ToListAsync(ct);
                 var sharedLotIds = sharedConsumption.Select(x => x.FeedPurchaseId).Distinct().ToArray();
-                var sharedLots = await db.FeedPurchases.AsNoTracking().Where(x => sharedLotIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
-    
+                var sharedLots = await db.FeedPurchases.AsNoTracking()
+                    .Where(x => sharedLotIds.Contains(x.Id))
+                    .ToDictionaryAsync(x => x.Id, ct);
+
+                // Load every membership for these groups. The animal-specific
+                // memberships collection above contains only this animal, so using
+                // it to calculate memberCount incorrectly treats each animal as the
+                // entire group and cannot reliably allocate historical consumption.
+                var groupMemberships = await db.ProductionGroupMembers.AsNoTracking()
+                    .Where(x => groupIds.Contains(x.ProductionGroupId))
+                    .ToListAsync(ct);
+
                 foreach (var consumption in sharedConsumption)
                 {
-                    var memberCount = memberships.Count(m => m.ProductionGroupId == consumption.ProductionGroupId &&
-                        m.JoinedOn <= consumption.ConsumptionDate && (!m.LeftOn.HasValue || m.LeftOn.Value >= consumption.ConsumptionDate));
-                    if (memberCount <= 0) continue;
-                    var unitCost = sharedLots.TryGetValue(consumption.FeedPurchaseId, out var lot) && lot.QuantityPurchasedKg > 0
-                        ? lot.TotalCost / lot.QuantityPurchasedKg : 0m;
-                    if (unitCost <= 0) continue;
-                    var allocatedQuantity = consumption.QuantityKg / memberCount;
+                    var eligibleMembers = groupMemberships.Where(m =>
+                        m.ProductionGroupId == consumption.ProductionGroupId &&
+                        m.JoinedOn <= consumption.ConsumptionDate &&
+                        (!m.LeftOn.HasValue || m.LeftOn.Value >= consumption.ConsumptionDate))
+                        .ToList();
+
+                    if (eligibleMembers.Count == 0 ||
+                        !eligibleMembers.Any(m => m.LivestockId == animal.Id))
+                        continue;
+
+                    if (!sharedLots.TryGetValue(consumption.FeedPurchaseId, out var lot) ||
+                        lot.QuantityPurchasedKg <= 0 || lot.TotalCost <= 0)
+                        continue;
+
+                    var unitCost = lot.TotalCost / lot.QuantityPurchasedKg;
+                    var allocatedQuantity = consumption.QuantityKg / eligibleMembers.Count;
+                    var allocatedCost = allocatedQuantity * unitCost;
                     details.Add(new("Feed (shared group)", "Feed consumption", consumption.Id, consumption.ConsumptionDate,
-                        allocatedQuantity, unitCost, allocatedQuantity * unitCost));
+                        allocatedQuantity, unitCost, allocatedCost));
                 }
             }
 
