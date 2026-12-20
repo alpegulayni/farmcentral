@@ -54,11 +54,12 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
     }
 
     [HttpGet("groups/{groupId:guid}")]
-    public async Task<IActionResult> GetGroup(Guid groupId, [FromQuery] decimal? targetProfitMargin, [FromQuery] bool includeGeneralExpenses = false, [FromQuery] bool includeProductionFeed = true, CancellationToken ct = default)
+    public async Task<IActionResult> GetGroup(Guid groupId, [FromQuery] bool includeGeneralExpenses = false, [FromQuery] bool includeProductionFeed = true, CancellationToken ct = default)
     {
-        if (!IsValidMargin(targetProfitMargin)) return BadRequest("Target profit margin must be greater than or equal to 0 and less than 100.");
         var group = await db.ProductionGroups.AsNoTracking().FirstOrDefaultAsync(x => x.Id == groupId, ct);
         if (group is null) return NotFound("Production group was not found.");
+        var targetProfitMargin = group.TargetProfitMargin;
+        if (!IsValidMargin(targetProfitMargin)) return BadRequest("Target profit margin must be greater than or equal to 0 and less than 100.");
 
         // Keep sold animals in group pricing history even if their group
         // membership was closed when the sale was recorded. Other exited members
@@ -98,9 +99,27 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
         });
     }
 
+    [HttpPut("groups/{groupId:guid}/margin")]
+    public async Task<IActionResult> SaveGroupMargin(Guid groupId, SaveProductionGroupMarginRequest request, CancellationToken ct)
+    {
+        if (!IsValidMargin(request.TargetProfitMargin))
+            return BadRequest("Target profit margin must be greater than or equal to 0 and less than 100.");
+        var group = await db.ProductionGroups.FirstOrDefaultAsync(x => x.Id == groupId, ct);
+        if (group is null) return NotFound("Production group was not found.");
+        group.TargetProfitMargin = request.TargetProfitMargin;
+        await db.SaveChangesAsync(ct);
+        return Ok(new { groupId, targetProfitMargin = group.TargetProfitMargin });
+    }
+
     [HttpPost("groups/{groupId:guid}/calculate")]
-    public Task<IActionResult> CalculateGroup(Guid groupId, CalculatePricingRequest request, CancellationToken ct) =>
-        GetGroup(groupId, request.TargetProfitMargin, request.IncludeGeneralExpenses, request.IncludeProductionFeed, ct);
+    public async Task<IActionResult> CalculateGroup(Guid groupId, CalculatePricingRequest request, CancellationToken ct)
+    {
+        var group = await db.ProductionGroups.FirstOrDefaultAsync(x => x.Id == groupId, ct);
+        if (group is null) return NotFound("Production group was not found.");
+        group.TargetProfitMargin = request.TargetProfitMargin;
+        await db.SaveChangesAsync(ct);
+        return await GetGroup(groupId, request.IncludeGeneralExpenses, request.IncludeProductionFeed, ct);
+    }
 
     private async Task<AnimalPricingResult> CalculateAnimal(Livestock animal, decimal? margin, bool includeGeneralExpenses, bool includeProductionFeed, CancellationToken ct)
     {
@@ -286,7 +305,7 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
 
     private static bool IsValidMargin(decimal? margin) => !margin.HasValue || (margin.Value >= 0 && margin.Value < 100);
 
-    public sealed record CalculatePricingRequest(decimal TargetProfitMargin, bool IncludeGeneralExpenses = false, bool IncludeProductionFeed = true);
+    public sealed record SaveProductionGroupMarginRequest(decimal? TargetProfitMargin);\n    public sealed record CalculatePricingRequest(decimal TargetProfitMargin, bool IncludeGeneralExpenses = false, bool IncludeProductionFeed = true);
     public sealed record PricingCostLine(string Category, string SourceType, Guid SourceId, DateOnly? Date,
         decimal? QuantityKg, decimal? UnitCostPerKg, decimal Amount);
     public sealed record AnimalPricingResult(Guid LivestockId, string TagNumber, string Name, string Type, string? Breed, string Status,
@@ -295,3 +314,4 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
         decimal? SuggestedSellingAmount, decimal? MarketPricePerKg, decimal? EstimatedMarketValue,
         decimal? ExpectedProfit, bool DataComplete, IReadOnlyList<PricingCostLine> CostBreakdown);
 }
+
