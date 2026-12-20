@@ -161,11 +161,15 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
                     // membership dates. If no membership row covers the consumption
                     // date at all, use the group's current members rather than dropping
                     // the entire feed cost from livestock pricing.
-                    if (eligibleMembers.Count == 0)
+                    if (eligibleMembers.Count == 0 ||
+                        !eligibleMembers.Any(m => m.LivestockId == animal.Id))
                     {
-                        eligibleMembers = groupMemberships.Where(m =>
+                        var currentMembers = groupMemberships.Where(m =>
                             m.ProductionGroupId == consumption.ProductionGroupId &&
                             !m.LeftOn.HasValue).ToList();
+
+                        if (currentMembers.Any(m => m.LivestockId == animal.Id))
+                            eligibleMembers = currentMembers;
                     }
 
                     if (eligibleMembers.Count == 0 ||
