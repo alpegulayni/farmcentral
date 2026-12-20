@@ -150,10 +150,31 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
             request.LivestockIds.Contains(x.LivestockId) && x.RemovedOn == null, ct);
         if (alreadyInBatch) return Conflict("One or more livestock already belong to an active batch.");
 
+        // BatchId + LivestockId is a permanent alternate key, so a previously
+        // removed membership must be reactivated instead of inserting a duplicate row.
+        var previousMemberships = await db.LivestockBatchMembers
+            .Where(x => x.BatchId == batchId && request.LivestockIds.Contains(x.LivestockId))
+            .ToDictionaryAsync(x => x.LivestockId, ct);
+
         foreach (var animal in animals)
-            db.LivestockBatchMembers.Add(new LivestockBatchMember {
-                BatchId = batchId, LivestockId = animal.Id, JoinedOn = request.JoinedOn, Notes = Normalize(request.Notes)
-            });
+        {
+            if (previousMemberships.TryGetValue(animal.Id, out var previousMembership))
+            {
+                previousMembership.JoinedOn = request.JoinedOn;
+                previousMembership.RemovedOn = null;
+                previousMembership.Notes = Normalize(request.Notes);
+            }
+            else
+            {
+                db.LivestockBatchMembers.Add(new LivestockBatchMember
+                {
+                    BatchId = batchId,
+                    LivestockId = animal.Id,
+                    JoinedOn = request.JoinedOn,
+                    Notes = Normalize(request.Notes)
+                });
+            }
+        }
 
         await db.SaveChangesAsync(ct);
         return Ok(new { batchId, addedCount = animals.Count, request.JoinedOn });
