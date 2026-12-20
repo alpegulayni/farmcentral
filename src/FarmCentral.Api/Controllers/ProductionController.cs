@@ -92,6 +92,24 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
         return CreatedAtAction(nameof(GetBatches), new { id = batch.Id }, new { batch.Id, batch.BatchNumber, batch.Name, LivestockType = batch.LivestockType.ToString(), batch.StartDate, Status = batch.Status.ToString(), batch.Notes });
     }
 
+    [HttpPut("batches/{id:guid}")]
+    public async Task<IActionResult> UpdateBatch(Guid id, UpdateBatchRequest request, CancellationToken ct)
+    {
+        var batch = await db.LivestockBatches.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (batch is null) return NotFound("Livestock stock-in was not found.");
+        if (string.IsNullOrWhiteSpace(request.Name)) return BadRequest("Stock-in name is required.");
+        if (!Enum.TryParse<LivestockType>(request.LivestockType, true, out var type) || !Enum.IsDefined(type))
+            return BadRequest("Invalid livestock type.");
+        if (request.StartDate > DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)))
+            return BadRequest("Start date cannot be in the future.");
+        batch.Name = request.Name.Trim();
+        batch.LivestockType = type;
+        batch.StartDate = request.StartDate;
+        batch.Notes = Normalize(request.Notes);
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     [HttpGet("batches/{batchId:guid}/members")]
     public async Task<IActionResult> GetBatchMembers(Guid batchId, CancellationToken ct)
     {
@@ -495,7 +513,7 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
     private static T? ParseEnum<T>(string? value) where T : struct, Enum =>
         string.IsNullOrWhiteSpace(value) ? null : Enum.TryParse<T>(value, true, out var parsed) && Enum.IsDefined(parsed) ? parsed : throw new ArgumentException($"Invalid {typeof(T).Name}.");
 
-    public sealed record CreateBatchRequest(string Name, string LivestockType, DateOnly StartDate, string? Notes);
+    public sealed record CreateBatchRequest(string Name, string LivestockType, DateOnly StartDate, string? Notes);\n    public sealed record UpdateBatchRequest(string Name, string LivestockType, DateOnly StartDate, string? Notes);
     public sealed record CreateGroupRequest(Guid BatchId, string Name, string Purpose, DateOnly StartDate, string? Notes);
     public sealed record AddBatchMembersRequest(List<Guid> LivestockIds, DateOnly JoinedOn, string? Notes);
     public sealed record AddGroupMemberRequest(Guid LivestockId, DateOnly JoinedOn, string? Notes);
