@@ -19,9 +19,35 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
             .OrderBy(x => x.Type).ThenBy(x => x.TagNumber)
             .ToListAsync(ct);
 
+        // Farm-wide pricing must still honor each animal's own production-group
+        // margin and cost options. Animals without a current group have no group
+        // margin, so we do not apply a farm-wide margin to them.
+        var currentMemberships = await db.ProductionGroupMembers.AsNoTracking()
+            .Where(x => animals.Select(a => a.Id).Contains(x.LivestockId) && !x.LeftOn.HasValue)
+            .OrderByDescending(x => x.JoinedOn)
+            .ToListAsync(ct);
+        var currentGroupByAnimal = currentMemberships
+            .GroupBy(x => x.LivestockId)
+            .ToDictionary(x => x.Key, x => x.First().ProductionGroupId);
+        var groupIds = currentGroupByAnimal.Values.Distinct().ToArray();
+        var groupsById = await db.ProductionGroups.AsNoTracking()
+            .Where(x => groupIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, ct);
+
         var results = new List<AnimalPricingResult>();
         foreach (var animal in animals)
-            results.Add(await CalculateAnimal(animal, targetProfitMargin, includeGeneralExpenses, includeProductionFeed, ct));
+        {
+            if (currentGroupByAnimal.TryGetValue(animal.Id, out var groupId) &&
+                groupsById.TryGetValue(groupId, out var group))
+            {
+                results.Add(await CalculateAnimal(animal, group.TargetProfitMargin,
+                    group.IncludeGeneralLivestockExpenses, group.IncludeProductionFeedCosts, ct));
+            }
+            else
+            {
+                results.Add(await CalculateAnimal(animal, null, includeGeneralExpenses, includeProductionFeed, ct));
+            }
+        }
 
         return Ok(new
         {
