@@ -303,7 +303,7 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
             consumption.QuantityKg, unitCost, consumption.QuantityKg * unitCost));
     }
 
-    private static bool IsValidMargin(decimal? margin) => !margin.HasValue || (margin.Value >= 0 && margin.Value < 100);
+    private static bool IsValidMargin(decimal? margin) => !margin.HasValue || (margin.Value >= 0 && margin.Value < 100 && decimal.Truncate(margin.Value) == margin.Value);
 
     public sealed record SaveProductionGroupMarginRequest(decimal? TargetProfitMargin);
     public sealed record CalculatePricingRequest(decimal TargetProfitMargin, bool IncludeGeneralExpenses = false, bool IncludeProductionFeed = true);
