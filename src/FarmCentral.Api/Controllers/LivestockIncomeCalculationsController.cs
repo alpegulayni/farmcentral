@@ -82,7 +82,6 @@ public sealed class LivestockIncomeCalculationsController(FarmCentralDbContext d
         row.NetIncome = request.Revenue - request.Costs;
         row.SelectedSaleIdsJson = JsonSerializer.Serialize(request.SelectedSaleIds.Distinct());
         row.CalculatedAt = DateTimeOffset.UtcNow;
-        row.UpdatedAt = DateTimeOffset.UtcNow;
 
         await db.SaveChangesAsync(ct);
         return Ok(new { row.Id });
