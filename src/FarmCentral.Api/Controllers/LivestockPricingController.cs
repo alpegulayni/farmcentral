@@ -60,8 +60,12 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
         var group = await db.ProductionGroups.AsNoTracking().FirstOrDefaultAsync(x => x.Id == groupId, ct);
         if (group is null) return NotFound("Production group was not found.");
 
+        // Keep sold animals in group pricing history even if their group
+        // membership was closed when the sale was recorded. Other exited members
+        // (removed, transferred, or deceased) remain excluded from the current group.
         var members = await db.ProductionGroupMembers.AsNoTracking()
-            .Where(x => x.ProductionGroupId == groupId && !x.LeftOn.HasValue)
+            .Where(x => x.ProductionGroupId == groupId &&
+                (!x.LeftOn.HasValue || x.ExitReason == GroupMemberExitReason.Sold))
             .ToListAsync(ct);
         var memberIds = members.Select(x => x.LivestockId).Distinct().ToArray();
         var animals = await db.Livestock.AsNoTracking().Where(x => memberIds.Contains(x.Id))
@@ -262,7 +266,7 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
         var productionDays = productionStart.HasValue ? Math.Max(0, asOf.DayNumber - productionStart.Value.DayNumber) : (int?)null;
 
         return new AnimalPricingResult(
-            animal.Id, animal.TagNumber, animal.Name, animal.Type.ToString(), animal.Breed,
+            animal.Id, animal.TagNumber, animal.Name, animal.Type.ToString(), animal.Breed, animal.Status.ToString(),
             weight, productionDays, totalCost, acquisitionCost,
             details.Where(x => x.Category.StartsWith("Feed", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount),
             details.Where(x => !x.Category.StartsWith("Feed", StringComparison.OrdinalIgnoreCase) && x.SourceType != "Livestock").Sum(x => x.Amount),
@@ -284,7 +288,7 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
     public sealed record CalculatePricingRequest(decimal TargetProfitMargin, bool IncludeGeneralExpenses = false, bool IncludeProductionFeed = true);
     public sealed record PricingCostLine(string Category, string SourceType, Guid SourceId, DateOnly? Date,
         decimal? QuantityKg, decimal? UnitCostPerKg, decimal Amount);
-    public sealed record AnimalPricingResult(Guid LivestockId, string TagNumber, string Name, string Type, string? Breed,
+    public sealed record AnimalPricingResult(Guid LivestockId, string TagNumber, string Name, string Type, string? Breed, string Status,
         decimal? CurrentWeightKg, int? ProductionDays, decimal TotalRaisingCost, decimal AcquisitionCost, decimal FeedCost, decimal OtherExpenses,
         decimal? BreakEvenPricePerKg, decimal? TargetProfitMargin, decimal? SuggestedPricePerKg,
         decimal? SuggestedSellingAmount, decimal? MarketPricePerKg, decimal? EstimatedMarketValue,
