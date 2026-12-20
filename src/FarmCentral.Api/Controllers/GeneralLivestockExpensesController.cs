@@ -95,14 +95,14 @@ public sealed class GeneralLivestockExpensesController(IFarmCentralDbContext db)
             return Conflict("Allocations cannot exceed the remaining expense balance.");
         var livestockIds = request.Allocations.Select(x => x.LivestockId).ToArray();
         var matchingCount = await db.Livestock.CountAsync(x => livestockIds.Contains(x.Id) &&
-            x.Type == expense.LivestockType && x.Status == LivestockStatus.Active, ct);
+            x.Type == expense.LivestockType && (x.Status == LivestockStatus.Active || x.Status == LivestockStatus.Sold), ct);
         if (matchingCount != livestockIds.Length)
-            return BadRequest("Every allocated animal must be active and match the expense livestock type.");
+            return BadRequest("Every allocated animal must match the expense livestock type and be active or sold.");
 
         foreach (var item in request.Allocations)
             db.GeneralLivestockExpenseAllocations.Add(new GeneralLivestockExpenseAllocation {
                 GeneralLivestockExpenseId = id, LivestockId = item.LivestockId,
-                AllocatedAmount = item.Amount, AllocationMethod = "Manual", Notes = Normalize(item.Notes)
+                AllocatedAmount = item.Amount, AllocationMethod = string.Equals(request.AllocationMethod, "Equal", StringComparison.OrdinalIgnoreCase) ? "Equal" : "Manual", Notes = Normalize(item.Notes)
             });
         await db.SaveChangesAsync(ct);
         return Ok(new { allocatedAmount = alreadyAllocated + requested, remainingAmount = expense.Amount - alreadyAllocated - requested });
@@ -126,5 +126,5 @@ public sealed class GeneralLivestockExpensesController(IFarmCentralDbContext db)
 
 public sealed record CreateGeneralLivestockExpenseRequest(string LivestockType, string Category, string Description,
     decimal Amount, DateOnly ExpenseDate, string? SupplierName, string? ReceiptNumber, string? Notes);
-public sealed record AllocateGeneralExpenseRequest(List<GeneralExpenseAllocationItem> Allocations);
+public sealed record AllocateGeneralExpenseRequest(List<GeneralExpenseAllocationItem> Allocations, string? AllocationMethod = null);
 public sealed record GeneralExpenseAllocationItem(Guid LivestockId, decimal Amount, string? Notes);
