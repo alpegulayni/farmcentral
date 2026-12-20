@@ -93,6 +93,8 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
             FeedCost = results.Sum(x => x.FeedCost), OtherExpenses = results.Sum(x => x.OtherExpenses),
             TotalEstimatedMarketValue = results.Sum(x => x.EstimatedMarketValue ?? 0m),
             BreakEvenPricePerKg = breakEven, TargetProfitMargin = targetProfitMargin,
+            IncludeGeneralLivestockExpenses = group.IncludeGeneralLivestockExpenses,
+            IncludeProductionFeedCosts = group.IncludeProductionFeedCosts,
             SuggestedPricePerKg = suggested, SuggestedSellingAmount = suggestedTotal,
             ExpectedProfit = suggestedTotal.HasValue ? suggestedTotal.Value - totalCost : (decimal?)null,
             Animals = results
@@ -109,6 +111,17 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
         group.TargetProfitMargin = request.TargetProfitMargin;
         await db.SaveChangesAsync(ct);
         return Ok(new { groupId, targetProfitMargin = group.TargetProfitMargin });
+    }
+
+    [HttpPut("groups/{groupId:guid}/pricing-options")]
+    public async Task<IActionResult> SaveGroupPricingOptions(Guid groupId, SaveProductionGroupPricingOptionsRequest request, CancellationToken ct)
+    {
+        var group = await db.ProductionGroups.FirstOrDefaultAsync(x => x.Id == groupId, ct);
+        if (group is null) return NotFound("Production group was not found.");
+        group.IncludeGeneralLivestockExpenses = request.IncludeGeneralLivestockExpenses;
+        group.IncludeProductionFeedCosts = request.IncludeProductionFeedCosts;
+        await db.SaveChangesAsync(ct);
+        return Ok(new { groupId, group.IncludeGeneralLivestockExpenses, group.IncludeProductionFeedCosts });
     }
 
     [HttpPost("groups/{groupId:guid}/calculate")]
@@ -305,7 +318,7 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
 
     private static bool IsValidMargin(decimal? margin) => !margin.HasValue || (margin.Value >= 0 && margin.Value < 100 && decimal.Truncate(margin.Value) == margin.Value);
 
-    public sealed record SaveProductionGroupMarginRequest(decimal? TargetProfitMargin);
+    public sealed record SaveProductionGroupMarginRequest(decimal? TargetProfitMargin);\n    public sealed record SaveProductionGroupPricingOptionsRequest(bool IncludeGeneralLivestockExpenses, bool IncludeProductionFeedCosts);
     public sealed record CalculatePricingRequest(decimal TargetProfitMargin, bool IncludeGeneralExpenses = false, bool IncludeProductionFeed = true);
     public sealed record PricingCostLine(string Category, string SourceType, Guid SourceId, DateOnly? Date,
         decimal? QuantityKg, decimal? UnitCostPerKg, decimal Amount);
