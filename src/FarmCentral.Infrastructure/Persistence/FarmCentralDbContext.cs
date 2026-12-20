@@ -33,6 +33,7 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
     public DbSet<ProductionGroupValuation> ProductionGroupValuations => Set<ProductionGroupValuation>();
     public DbSet<GeneralLivestockExpense> GeneralLivestockExpenses => Set<GeneralLivestockExpense>();
     public DbSet<GeneralLivestockExpenseAllocation> GeneralLivestockExpenseAllocations => Set<GeneralLivestockExpenseAllocation>();
+    public DbSet<LivestockIncomeCalculation> LivestockIncomeCalculations => Set<LivestockIncomeCalculation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -48,6 +49,17 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
             e.Property(x => x.ReceiptNumber).HasMaxLength(100);
             e.Property(x => x.Notes).HasMaxLength(1000);
             e.HasIndex(x => new { x.LivestockType, x.ExpenseDate });
+        });
+        modelBuilder.Entity<LivestockIncomeCalculation>(e =>
+        {
+            e.ToTable("LivestockIncomeCalculations"); e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.Property(x => x.Revenue).HasPrecision(18, 2);
+            e.Property(x => x.Costs).HasPrecision(18, 2);
+            e.Property(x => x.NetIncome).HasPrecision(18, 2);
+            e.Property(x => x.SelectedSaleIdsJson).IsRequired();
+            e.HasIndex(x => x.CalculatedAt);
         });
         modelBuilder.Entity<GeneralLivestockExpenseAllocation>(e =>
         {

@@ -30,5 +30,6 @@ public interface IFarmCentralDbContext
     DbSet<FarmCentral.Domain.Entities.ProductionGroupValuation> ProductionGroupValuations { get; }
     DbSet<FarmCentral.Domain.Entities.GeneralLivestockExpense> GeneralLivestockExpenses { get; }
     DbSet<FarmCentral.Domain.Entities.GeneralLivestockExpenseAllocation> GeneralLivestockExpenseAllocations { get; }
+    DbSet<FarmCentral.Domain.Entities.LivestockIncomeCalculation> LivestockIncomeCalculations { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
