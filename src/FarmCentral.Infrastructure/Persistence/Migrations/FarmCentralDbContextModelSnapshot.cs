@@ -1127,6 +1127,26 @@ namespace FarmCentral.Infrastructure.Persistence.Migrations
                 b.ToTable("FarmSettings");
             });
 
+            modelBuilder.Entity("FarmCentral.Domain.Entities.LivestockIncomeCalculation", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                b.Property<int>("AnimalCount").HasColumnType("int");
+                b.Property<DateTimeOffset>("CalculatedAt").HasColumnType("datetimeoffset");
+                b.Property<decimal>("Costs").HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                b.Property<string>("Description").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                b.Property<string>("FiltersJson").HasColumnType("nvarchar(max)");
+                b.Property<string>("Name").IsRequired().HasMaxLength(120).HasColumnType("nvarchar(120)");
+                b.Property<decimal>("NetIncome").HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+                b.Property<decimal>("Revenue").HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+                b.Property<int>("SalesCount").HasColumnType("int");
+                b.Property<string>("SelectedSaleIdsJson").IsRequired().HasColumnType("nvarchar(max)");
+                b.Property<DateTimeOffset?>("UpdatedAt").HasColumnType("datetimeoffset");
+                b.HasKey("Id");
+                b.HasIndex("CalculatedAt");
+                b.ToTable("LivestockIncomeCalculations", (string)null);
+            });
+
 #pragma warning restore 612, 618
         }
     }
