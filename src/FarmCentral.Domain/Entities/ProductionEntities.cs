@@ -22,6 +22,7 @@ public sealed class LivestockBatch : Entity
 
 public sealed class ProductionGroup : Entity
 {
+    public decimal? TargetProfitMargin { get; set; } = 50m;
     public Guid BatchId { get; set; }
     public string GroupNumber { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
