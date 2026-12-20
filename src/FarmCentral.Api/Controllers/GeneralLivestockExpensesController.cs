@@ -121,6 +121,50 @@ public sealed class GeneralLivestockExpensesController(IFarmCentralDbContext db)
         return Ok(rows);
     }
 
+    [HttpDelete("{id:guid}/allocations/{allocationId:guid}")]
+    public async Task<IActionResult> RemoveAllocation(Guid id, Guid allocationId, CancellationToken ct)
+    {
+        if (!await db.GeneralLivestockExpenses.AnyAsync(x => x.Id == id, ct))
+            return NotFound("General livestock expense was not found.");
+
+        var allocation = await db.GeneralLivestockExpenseAllocations
+            .FirstOrDefaultAsync(x => x.Id == allocationId && x.GeneralLivestockExpenseId == id, ct);
+        if (allocation is null)
+            return NotFound("Allocation was not found for this expense.");
+
+        db.GeneralLivestockExpenseAllocations.Remove(allocation);
+        await db.SaveChangesAsync(ct);
+
+        var allocatedAmount = await db.GeneralLivestockExpenseAllocations
+            .Where(x => x.GeneralLivestockExpenseId == id)
+            .SumAsync(x => (decimal?)x.AllocatedAmount, ct) ?? 0m;
+        var expenseAmount = await db.GeneralLivestockExpenses
+            .Where(x => x.Id == id)
+            .Select(x => x.Amount)
+            .SingleAsync(ct);
+
+        return Ok(new { allocatedAmount, remainingAmount = expenseAmount - allocatedAmount });
+    }
+
+    [HttpDelete("{id:guid}/allocations")]
+    public async Task<IActionResult> RemoveAllAllocations(Guid id, CancellationToken ct)
+    {
+        var expense = await db.GeneralLivestockExpenses.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (expense is null) return NotFound("General livestock expense was not found.");
+
+        var allocations = await db.GeneralLivestockExpenseAllocations
+            .Where(x => x.GeneralLivestockExpenseId == id)
+            .ToListAsync(ct);
+        if (allocations.Count == 0)
+            return Ok(new { removedCount = 0, allocatedAmount = 0m, remainingAmount = expense.Amount });
+
+        var removedCount = allocations.Count;
+        db.GeneralLivestockExpenseAllocations.RemoveRange(allocations);
+        await db.SaveChangesAsync(ct);
+
+        return Ok(new { removedCount, allocatedAmount = 0m, remainingAmount = expense.Amount });
+    }
+
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
