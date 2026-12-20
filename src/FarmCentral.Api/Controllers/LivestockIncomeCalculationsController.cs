@@ -60,6 +60,34 @@ public sealed class LivestockIncomeCalculationsController(FarmCentralDbContext d
         return CreatedAtAction(nameof(GetById), new { id = row.Id }, new { row.Id });
     }
 
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Update(Guid id, CreateLivestockIncomeCalculationRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Name)) return BadRequest("Calculation name is required.");
+        if (request.Name.Trim().Length > 120) return BadRequest("Calculation name cannot exceed 120 characters.");
+        if (request.Description?.Length > 500) return BadRequest("Description cannot exceed 500 characters.");
+        if (request.SalesCount <= 0 || request.AnimalCount <= 0) return BadRequest("At least one sale and one animal are required.");
+        if (request.Revenue < 0 || request.Costs < 0) return BadRequest("Revenue and costs cannot be negative.");
+        if (request.SelectedSaleIds is null || request.SelectedSaleIds.Count == 0) return BadRequest("At least one source sale is required.");
+
+        var row = await db.LivestockIncomeCalculations.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (row is null) return NotFound();
+
+        row.Name = request.Name.Trim();
+        row.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+        row.SalesCount = request.SalesCount;
+        row.AnimalCount = request.AnimalCount;
+        row.Revenue = request.Revenue;
+        row.Costs = request.Costs;
+        row.NetIncome = request.Revenue - request.Costs;
+        row.SelectedSaleIdsJson = JsonSerializer.Serialize(request.SelectedSaleIds.Distinct());
+        row.CalculatedAt = DateTimeOffset.UtcNow;
+        row.UpdatedAt = DateTimeOffset.UtcNow;
+
+        await db.SaveChangesAsync(ct);
+        return Ok(new { row.Id });
+    }
+
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
