@@ -16,9 +16,15 @@ public sealed class LivestockIncomeCalculationsController(FarmCentralDbContext d
         var rows = await db.LivestockIncomeCalculations.AsNoTracking()
             .OrderByDescending(x => x.CalculatedAt)
             .Select(x => new { x.Id, x.Name, x.Description, x.CalculatedAt, x.SalesCount,
-                x.AnimalCount, x.Revenue, x.Costs, x.NetIncome })
+                x.AnimalCount, x.Revenue, x.Costs, x.NetIncome, x.SelectedSaleIdsJson })
             .ToListAsync(ct);
-        return Ok(rows);
+
+        return Ok(rows.Select(x => new
+        {
+            x.Id, x.Name, x.Description, x.CalculatedAt, x.SalesCount,
+            x.AnimalCount, x.Revenue, x.Costs, x.NetIncome,
+            SelectedSaleIds = JsonSerializer.Deserialize<List<Guid>>(x.SelectedSaleIdsJson) ?? []
+        }));
     }
 
     [HttpGet("{id:guid}")]
