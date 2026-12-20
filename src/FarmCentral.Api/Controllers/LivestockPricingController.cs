@@ -90,6 +90,7 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
             MemberCount = animals.Count, TotalWeightKg = totalWeight, TotalRaisingCost = totalCost,
             AcquisitionCost = results.Sum(x => x.AcquisitionCost),
             FeedCost = results.Sum(x => x.FeedCost), OtherExpenses = results.Sum(x => x.OtherExpenses),
+            TotalEstimatedMarketValue = results.Sum(x => x.EstimatedMarketValue ?? 0m),
             BreakEvenPricePerKg = breakEven, TargetProfitMargin = targetProfitMargin,
             SuggestedPricePerKg = suggested, SuggestedSellingAmount = suggestedTotal,
             ExpectedProfit = suggestedTotal.HasValue ? suggestedTotal.Value - totalCost : (decimal?)null,
