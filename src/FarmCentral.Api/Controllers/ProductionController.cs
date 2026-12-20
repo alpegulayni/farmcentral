@@ -513,7 +513,8 @@ public sealed class ProductionController(IFarmCentralDbContext db) : ControllerB
     private static T? ParseEnum<T>(string? value) where T : struct, Enum =>
         string.IsNullOrWhiteSpace(value) ? null : Enum.TryParse<T>(value, true, out var parsed) && Enum.IsDefined(parsed) ? parsed : throw new ArgumentException($"Invalid {typeof(T).Name}.");
 
-    public sealed record CreateBatchRequest(string Name, string LivestockType, DateOnly StartDate, string? Notes);\n    public sealed record UpdateBatchRequest(string Name, string LivestockType, DateOnly StartDate, string? Notes);
+    public sealed record CreateBatchRequest(string Name, string LivestockType, DateOnly StartDate, string? Notes);
+    public sealed record UpdateBatchRequest(string Name, string LivestockType, DateOnly StartDate, string? Notes);
     public sealed record CreateGroupRequest(Guid BatchId, string Name, string Purpose, DateOnly StartDate, string? Notes);
     public sealed record AddBatchMembersRequest(List<Guid> LivestockIds, DateOnly JoinedOn, string? Notes);
     public sealed record AddGroupMemberRequest(Guid LivestockId, DateOnly JoinedOn, string? Notes);
