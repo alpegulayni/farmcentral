@@ -115,6 +115,7 @@ public sealed class FarmCentralDbContext(DbContextOptions<FarmCentralDbContext> 
             e.Property(x => x.LivestockType).HasConversion<string>().HasMaxLength(30);
             e.Property(x => x.Purpose).HasConversion<string>().HasMaxLength(30);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.TargetProfitMargin).HasPrecision(5, 2);
             e.HasOne<LivestockBatch>().WithMany().HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.BatchId, x.Status });
             e.HasAlternateKey(x => new { x.Id, x.BatchId });
