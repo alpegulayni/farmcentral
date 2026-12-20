@@ -54,11 +54,13 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
     }
 
     [HttpGet("groups/{groupId:guid}")]
-    public async Task<IActionResult> GetGroup(Guid groupId, [FromQuery] bool includeGeneralExpenses = false, [FromQuery] bool includeProductionFeed = true, CancellationToken ct = default)
+    public async Task<IActionResult> GetGroup(Guid groupId, CancellationToken ct = default)
     {
         var group = await db.ProductionGroups.AsNoTracking().FirstOrDefaultAsync(x => x.Id == groupId, ct);
         if (group is null) return NotFound("Production group was not found.");
         var targetProfitMargin = group.TargetProfitMargin;
+        var includeGeneralExpenses = group.IncludeGeneralLivestockExpenses;
+        var includeProductionFeed = group.IncludeProductionFeedCosts;
         if (!IsValidMargin(targetProfitMargin)) return BadRequest("Target profit margin must be greater than or equal to 0 and less than 100.");
 
         // Keep sold animals in group pricing history even if their group
@@ -93,6 +95,8 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
             FeedCost = results.Sum(x => x.FeedCost), OtherExpenses = results.Sum(x => x.OtherExpenses),
             TotalEstimatedMarketValue = results.Sum(x => x.EstimatedMarketValue ?? 0m),
             BreakEvenPricePerKg = breakEven, TargetProfitMargin = targetProfitMargin,
+            IncludeGeneralLivestockExpenses = group.IncludeGeneralLivestockExpenses,
+            IncludeProductionFeedCosts = group.IncludeProductionFeedCosts,
             SuggestedPricePerKg = suggested, SuggestedSellingAmount = suggestedTotal,
             ExpectedProfit = suggestedTotal.HasValue ? suggestedTotal.Value - totalCost : (decimal?)null,
             Animals = results
@@ -111,14 +115,27 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
         return Ok(new { groupId, targetProfitMargin = group.TargetProfitMargin });
     }
 
+    [HttpPut("groups/{groupId:guid}/pricing-options")]
+    public async Task<IActionResult> SaveGroupPricingOptions(Guid groupId, SaveProductionGroupPricingOptionsRequest request, CancellationToken ct)
+    {
+        var group = await db.ProductionGroups.FirstOrDefaultAsync(x => x.Id == groupId, ct);
+        if (group is null) return NotFound("Production group was not found.");
+        group.IncludeGeneralLivestockExpenses = request.IncludeGeneralLivestockExpenses;
+        group.IncludeProductionFeedCosts = request.IncludeProductionFeedCosts;
+        await db.SaveChangesAsync(ct);
+        return Ok(new { groupId, group.IncludeGeneralLivestockExpenses, group.IncludeProductionFeedCosts });
+    }
+
     [HttpPost("groups/{groupId:guid}/calculate")]
     public async Task<IActionResult> CalculateGroup(Guid groupId, CalculatePricingRequest request, CancellationToken ct)
     {
         var group = await db.ProductionGroups.FirstOrDefaultAsync(x => x.Id == groupId, ct);
         if (group is null) return NotFound("Production group was not found.");
         group.TargetProfitMargin = request.TargetProfitMargin;
+        group.IncludeGeneralLivestockExpenses = request.IncludeGeneralExpenses;
+        group.IncludeProductionFeedCosts = request.IncludeProductionFeed;
         await db.SaveChangesAsync(ct);
-        return await GetGroup(groupId, request.IncludeGeneralExpenses, request.IncludeProductionFeed, ct);
+        return await GetGroup(groupId, ct);
     }
 
     private async Task<AnimalPricingResult> CalculateAnimal(Livestock animal, decimal? margin, bool includeGeneralExpenses, bool includeProductionFeed, CancellationToken ct)
@@ -306,6 +323,7 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
     private static bool IsValidMargin(decimal? margin) => !margin.HasValue || (margin.Value >= 0 && margin.Value < 100 && decimal.Truncate(margin.Value) == margin.Value);
 
     public sealed record SaveProductionGroupMarginRequest(decimal? TargetProfitMargin);
+    public sealed record SaveProductionGroupPricingOptionsRequest(bool IncludeGeneralLivestockExpenses, bool IncludeProductionFeedCosts);
     public sealed record CalculatePricingRequest(decimal TargetProfitMargin, bool IncludeGeneralExpenses = false, bool IncludeProductionFeed = true);
     public sealed record PricingCostLine(string Category, string SourceType, Guid SourceId, DateOnly? Date,
         decimal? QuantityKg, decimal? UnitCostPerKg, decimal Amount);
