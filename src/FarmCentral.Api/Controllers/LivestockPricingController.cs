@@ -54,11 +54,13 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
     }
 
     [HttpGet("groups/{groupId:guid}")]
-    public async Task<IActionResult> GetGroup(Guid groupId, [FromQuery] bool includeGeneralExpenses = false, [FromQuery] bool includeProductionFeed = true, CancellationToken ct = default)
+    public async Task<IActionResult> GetGroup(Guid groupId, CancellationToken ct = default)
     {
         var group = await db.ProductionGroups.AsNoTracking().FirstOrDefaultAsync(x => x.Id == groupId, ct);
         if (group is null) return NotFound("Production group was not found.");
         var targetProfitMargin = group.TargetProfitMargin;
+        var includeGeneralExpenses = group.IncludeGeneralLivestockExpenses;
+        var includeProductionFeed = group.IncludeProductionFeedCosts;
         if (!IsValidMargin(targetProfitMargin)) return BadRequest("Target profit margin must be greater than or equal to 0 and less than 100.");
 
         // Keep sold animals in group pricing history even if their group
