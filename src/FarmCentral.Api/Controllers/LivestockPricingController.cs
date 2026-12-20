@@ -168,17 +168,42 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
 
         if (includeGeneralExpenses)
         {
-            var allocatedGeneralExpenses = await (
-                from allocation in db.GeneralLivestockExpenseAllocations.AsNoTracking()
-                join expense in db.GeneralLivestockExpenses.AsNoTracking()
-                    on allocation.GeneralLivestockExpenseId equals expense.Id
-                where allocation.LivestockId == animal.Id && expense.LivestockType == animal.Type
-                select new { allocation.Id, expense.Category, expense.ExpenseDate, allocation.AllocatedAmount }
-            ).ToListAsync(ct);
+            // Include this animal's explicit allocations plus its equal share of any
+            // unallocated balance so recorded farm overhead is represented in pricing.
+            var activeAnimalCount = await db.Livestock.AsNoTracking()
+                .CountAsync(x => x.Type == animal.Type && x.Status == LivestockStatus.Active, ct);
 
-            details.AddRange(allocatedGeneralExpenses.Select(x => new PricingCostLine(
-                "General: " + x.Category, "General livestock expense", x.Id, x.ExpenseDate,
-                null, null, x.AllocatedAmount)));
+            var generalExpenses = await db.GeneralLivestockExpenses.AsNoTracking()
+                .Where(x => x.LivestockType == animal.Type)
+                .Select(expense => new
+                {
+                    expense.Id,
+                    expense.Category,
+                    expense.ExpenseDate,
+                    expense.Amount,
+                    AllocatedTotal = db.GeneralLivestockExpenseAllocations
+                        .Where(x => x.GeneralLivestockExpenseId == expense.Id)
+                        .Sum(x => (decimal?)x.AllocatedAmount) ?? 0m,
+                    AllocatedToAnimal = db.GeneralLivestockExpenseAllocations
+                        .Where(x => x.GeneralLivestockExpenseId == expense.Id && x.LivestockId == animal.Id)
+                        .Sum(x => (decimal?)x.AllocatedAmount) ?? 0m
+                })
+                .ToListAsync(ct);
+
+            foreach (var expense in generalExpenses)
+            {
+                var unallocatedBalance = Math.Max(0m, expense.Amount - expense.AllocatedTotal);
+                var sharedUnallocatedAmount = activeAnimalCount > 0
+                    ? unallocatedBalance / activeAnimalCount
+                    : 0m;
+                var animalExpenseAmount = expense.AllocatedToAnimal + sharedUnallocatedAmount;
+
+                if (animalExpenseAmount <= 0m) continue;
+
+                details.Add(new PricingCostLine(
+                    "General: " + expense.Category, "General livestock expense", expense.Id,
+                    expense.ExpenseDate, null, null, animalExpenseAmount));
+            }
         }
         var latestWeight = await db.LivestockWeightHistory.AsNoTracking()
             .Where(x => x.LivestockId == animal.Id)
