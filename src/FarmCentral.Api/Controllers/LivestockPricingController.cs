@@ -132,8 +132,10 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
         var group = await db.ProductionGroups.FirstOrDefaultAsync(x => x.Id == groupId, ct);
         if (group is null) return NotFound("Production group was not found.");
         group.TargetProfitMargin = request.TargetProfitMargin;
+        group.IncludeGeneralLivestockExpenses = request.IncludeGeneralExpenses;
+        group.IncludeProductionFeedCosts = request.IncludeProductionFeed;
         await db.SaveChangesAsync(ct);
-        return await GetGroup(groupId, request.IncludeGeneralExpenses, request.IncludeProductionFeed, ct);
+        return await GetGroup(groupId, ct);
     }
 
     private async Task<AnimalPricingResult> CalculateAnimal(Livestock animal, decimal? margin, bool includeGeneralExpenses, bool includeProductionFeed, CancellationToken ct)
