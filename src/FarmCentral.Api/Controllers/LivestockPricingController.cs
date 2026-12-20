@@ -305,7 +305,8 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
 
     private static bool IsValidMargin(decimal? margin) => !margin.HasValue || (margin.Value >= 0 && margin.Value < 100);
 
-    public sealed record SaveProductionGroupMarginRequest(decimal? TargetProfitMargin);\n    public sealed record CalculatePricingRequest(decimal TargetProfitMargin, bool IncludeGeneralExpenses = false, bool IncludeProductionFeed = true);
+    public sealed record SaveProductionGroupMarginRequest(decimal? TargetProfitMargin);
+    public sealed record CalculatePricingRequest(decimal TargetProfitMargin, bool IncludeGeneralExpenses = false, bool IncludeProductionFeed = true);
     public sealed record PricingCostLine(string Category, string SourceType, Guid SourceId, DateOnly? Date,
         decimal? QuantityKg, decimal? UnitCostPerKg, decimal Amount);
     public sealed record AnimalPricingResult(Guid LivestockId, string TagNumber, string Name, string Type, string? Breed, string Status,
