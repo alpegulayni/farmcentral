@@ -95,9 +95,9 @@ public sealed class GeneralLivestockExpensesController(IFarmCentralDbContext db)
             return Conflict("Allocations cannot exceed the remaining expense balance.");
         var livestockIds = request.Allocations.Select(x => x.LivestockId).ToArray();
         var matchingCount = await db.Livestock.CountAsync(x => livestockIds.Contains(x.Id) &&
-            x.Type == expense.LivestockType && x.Status == LivestockStatus.Active, ct);
+            x.Type == expense.LivestockType && (x.Status == LivestockStatus.Active || x.Status == LivestockStatus.Sold), ct);
         if (matchingCount != livestockIds.Length)
-            return BadRequest("Every allocated animal must be active and match the expense livestock type.");
+            return BadRequest("Every allocated animal must match the expense livestock type and be active or sold.");
 
         foreach (var item in request.Allocations)
             db.GeneralLivestockExpenseAllocations.Add(new GeneralLivestockExpenseAllocation {
