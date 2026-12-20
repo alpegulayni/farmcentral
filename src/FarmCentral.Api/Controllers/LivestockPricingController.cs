@@ -10,7 +10,7 @@ namespace FarmCentral.Api.Controllers;
 public sealed class LivestockPricingController(IFarmCentralDbContext db) : ControllerBase
 {
     [HttpGet("animals")]
-    public async Task<IActionResult> GetAnimals([FromQuery] decimal? targetProfitMargin, CancellationToken ct)
+    public async Task<IActionResult> GetAnimals([FromQuery] decimal? targetProfitMargin, [FromQuery] bool includeGeneralExpenses = false, [FromQuery] bool includeProductionFeed = true, CancellationToken ct = default)
     {
         if (!IsValidMargin(targetProfitMargin)) return BadRequest("Target profit margin must be greater than or equal to 0 and less than 100.");
 
@@ -21,7 +21,7 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
 
         var results = new List<AnimalPricingResult>();
         foreach (var animal in animals)
-            results.Add(await CalculateAnimal(animal, targetProfitMargin, ct));
+            results.Add(await CalculateAnimal(animal, targetProfitMargin, includeGeneralExpenses, includeProductionFeed, ct));
 
         return Ok(new
         {
@@ -35,12 +35,12 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
     }
 
     [HttpGet("animals/{livestockId:guid}")]
-    public async Task<IActionResult> GetAnimal(Guid livestockId, [FromQuery] decimal? targetProfitMargin, CancellationToken ct)
+    public async Task<IActionResult> GetAnimal(Guid livestockId, [FromQuery] decimal? targetProfitMargin, [FromQuery] bool includeGeneralExpenses = false, [FromQuery] bool includeProductionFeed = true, CancellationToken ct = default)
     {
         if (!IsValidMargin(targetProfitMargin)) return BadRequest("Target profit margin must be greater than or equal to 0 and less than 100.");
         var animal = await db.Livestock.AsNoTracking().FirstOrDefaultAsync(x => x.Id == livestockId, ct);
         if (animal is null) return NotFound("Livestock was not found.");
-        return Ok(await CalculateAnimal(animal, targetProfitMargin, ct));
+        return Ok(await CalculateAnimal(animal, targetProfitMargin, includeGeneralExpenses, includeProductionFeed, ct));
     }
 
     [HttpPost("animals/{livestockId:guid}/calculate")]
@@ -50,11 +50,11 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
             return BadRequest("Target profit margin must be greater than or equal to 0 and less than 100.");
         var animal = await db.Livestock.AsNoTracking().FirstOrDefaultAsync(x => x.Id == livestockId, ct);
         if (animal is null) return NotFound("Livestock was not found.");
-        return Ok(await CalculateAnimal(animal, request.TargetProfitMargin, ct));
+        return Ok(await CalculateAnimal(animal, request.TargetProfitMargin, request.IncludeGeneralExpenses, request.IncludeProductionFeed, ct));
     }
 
     [HttpGet("groups/{groupId:guid}")]
-    public async Task<IActionResult> GetGroup(Guid groupId, [FromQuery] decimal? targetProfitMargin, CancellationToken ct)
+    public async Task<IActionResult> GetGroup(Guid groupId, [FromQuery] decimal? targetProfitMargin, [FromQuery] bool includeGeneralExpenses = false, [FromQuery] bool includeProductionFeed = true, CancellationToken ct = default)
     {
         if (!IsValidMargin(targetProfitMargin)) return BadRequest("Target profit margin must be greater than or equal to 0 and less than 100.");
         var group = await db.ProductionGroups.AsNoTracking().FirstOrDefaultAsync(x => x.Id == groupId, ct);
@@ -68,7 +68,7 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
             .OrderBy(x => x.TagNumber).ToListAsync(ct);
         var results = new List<AnimalPricingResult>();
         foreach (var animal in animals)
-            results.Add(await CalculateAnimal(animal, targetProfitMargin, ct));
+            results.Add(await CalculateAnimal(animal, targetProfitMargin, includeGeneralExpenses, includeProductionFeed, ct));
 
         var totalCost = results.Sum(x => x.TotalRaisingCost);
         var totalWeight = results.Sum(x => x.CurrentWeightKg ?? 0m);
@@ -95,9 +95,9 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
 
     [HttpPost("groups/{groupId:guid}/calculate")]
     public Task<IActionResult> CalculateGroup(Guid groupId, CalculatePricingRequest request, CancellationToken ct) =>
-        GetGroup(groupId, request.TargetProfitMargin, ct);
+        GetGroup(groupId, request.TargetProfitMargin, request.IncludeGeneralExpenses, request.IncludeProductionFeed, ct);
 
-    private async Task<AnimalPricingResult> CalculateAnimal(Livestock animal, decimal? margin, CancellationToken ct)
+    private async Task<AnimalPricingResult> CalculateAnimal(Livestock animal, decimal? margin, bool includeGeneralExpenses, bool includeProductionFeed, CancellationToken ct)
     {
         var details = new List<PricingCostLine>();
         var asOf = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -113,13 +113,16 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
         details.AddRange(directExpenses.Select(x => new PricingCostLine(
             x.ExpenseCategory.ToString(), "Livestock expense", x.Id, x.ExpenseDate, null, null, x.Amount)));
 
-        var directConsumption = await db.FeedConsumptionRecords.AsNoTracking()
-            .Where(x => x.LivestockId == animal.Id)
-            .ToListAsync(ct);
-        var directLotIds = directConsumption.Select(x => x.FeedPurchaseId).Distinct().ToArray();
-        var directLots = await db.FeedPurchases.AsNoTracking().Where(x => directLotIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
-        foreach (var consumption in directConsumption)
-            AddFeedCost(details, consumption, directLots);
+        if (includeProductionFeed)
+        {
+            var directConsumption = await db.FeedConsumptionRecords.AsNoTracking()
+                .Where(x => x.LivestockId == animal.Id)
+                .ToListAsync(ct);
+            var directLotIds = directConsumption.Select(x => x.FeedPurchaseId).Distinct().ToArray();
+            var directLots = await db.FeedPurchases.AsNoTracking().Where(x => directLotIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+            foreach (var consumption in directConsumption)
+                AddFeedCost(details, consumption, directLots);
+        }
 
         var memberships = await db.ProductionGroupMembers.AsNoTracking()
             .Where(x => x.LivestockId == animal.Id)
@@ -128,23 +131,26 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
 
         if (groupIds.Length > 0)
         {
-            var sharedConsumption = await db.FeedConsumptionRecords.AsNoTracking()
-                .Where(x => groupIds.Contains(x.ProductionGroupId) && x.LivestockId == null)
-                .ToListAsync(ct);
-            var sharedLotIds = sharedConsumption.Select(x => x.FeedPurchaseId).Distinct().ToArray();
-            var sharedLots = await db.FeedPurchases.AsNoTracking().Where(x => sharedLotIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
-
-            foreach (var consumption in sharedConsumption)
+            if (includeProductionFeed)
             {
-                var memberCount = memberships.Count(m => m.ProductionGroupId == consumption.ProductionGroupId &&
-                    m.JoinedOn <= consumption.ConsumptionDate && (!m.LeftOn.HasValue || m.LeftOn.Value >= consumption.ConsumptionDate));
-                if (memberCount <= 0) continue;
-                var unitCost = sharedLots.TryGetValue(consumption.FeedPurchaseId, out var lot) && lot.QuantityPurchasedKg > 0
-                    ? lot.TotalCost / lot.QuantityPurchasedKg : 0m;
-                if (unitCost <= 0) continue;
-                var allocatedQuantity = consumption.QuantityKg / memberCount;
-                details.Add(new("Feed (shared group)", "Feed consumption", consumption.Id, consumption.ConsumptionDate,
-                    allocatedQuantity, unitCost, allocatedQuantity * unitCost));
+                var sharedConsumption = await db.FeedConsumptionRecords.AsNoTracking()
+                    .Where(x => groupIds.Contains(x.ProductionGroupId) && x.LivestockId == null)
+                    .ToListAsync(ct);
+                var sharedLotIds = sharedConsumption.Select(x => x.FeedPurchaseId).Distinct().ToArray();
+                var sharedLots = await db.FeedPurchases.AsNoTracking().Where(x => sharedLotIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+    
+                foreach (var consumption in sharedConsumption)
+                {
+                    var memberCount = memberships.Count(m => m.ProductionGroupId == consumption.ProductionGroupId &&
+                        m.JoinedOn <= consumption.ConsumptionDate && (!m.LeftOn.HasValue || m.LeftOn.Value >= consumption.ConsumptionDate));
+                    if (memberCount <= 0) continue;
+                    var unitCost = sharedLots.TryGetValue(consumption.FeedPurchaseId, out var lot) && lot.QuantityPurchasedKg > 0
+                        ? lot.TotalCost / lot.QuantityPurchasedKg : 0m;
+                    if (unitCost <= 0) continue;
+                    var allocatedQuantity = consumption.QuantityKg / memberCount;
+                    details.Add(new("Feed (shared group)", "Feed consumption", consumption.Id, consumption.ConsumptionDate,
+                        allocatedQuantity, unitCost, allocatedQuantity * unitCost));
+                }
             }
 
             var groupExpenses = await db.ProductionGroupExpenses.AsNoTracking()
@@ -160,6 +166,20 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
             }
         }
 
+        if (includeGeneralExpenses)
+        {
+            var allocatedGeneralExpenses = await (
+                from allocation in db.GeneralLivestockExpenseAllocations.AsNoTracking()
+                join expense in db.GeneralLivestockExpenses.AsNoTracking()
+                    on allocation.GeneralLivestockExpenseId equals expense.Id
+                where allocation.LivestockId == animal.Id && expense.LivestockType == animal.Type
+                select new { allocation.Id, expense.Category, expense.ExpenseDate, allocation.AllocatedAmount }
+            ).ToListAsync(ct);
+
+            details.AddRange(allocatedGeneralExpenses.Select(x => new PricingCostLine(
+                "General: " + x.Category, "General livestock expense", x.Id, x.ExpenseDate,
+                null, null, x.AllocatedAmount)));
+        }
         var latestWeight = await db.LivestockWeightHistory.AsNoTracking()
             .Where(x => x.LivestockId == animal.Id)
             .OrderByDescending(x => x.RecordedAt)
@@ -201,7 +221,7 @@ public sealed class LivestockPricingController(IFarmCentralDbContext db) : Contr
 
     private static bool IsValidMargin(decimal? margin) => !margin.HasValue || (margin.Value >= 0 && margin.Value < 100);
 
-    public sealed record CalculatePricingRequest(decimal TargetProfitMargin);
+    public sealed record CalculatePricingRequest(decimal TargetProfitMargin, bool IncludeGeneralExpenses = false, bool IncludeProductionFeed = true);
     public sealed record PricingCostLine(string Category, string SourceType, Guid SourceId, DateOnly? Date,
         decimal? QuantityKg, decimal? UnitCostPerKg, decimal Amount);
     public sealed record AnimalPricingResult(Guid LivestockId, string TagNumber, string Name, string Type, string? Breed,
